@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useStore } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
 import CampaignLayout from 'dashboard/components-next/Campaigns/CampaignLayout.vue';
@@ -29,6 +29,13 @@ const statusFilter = ref('');
 const page = ref(1);
 const pageSize = 25;
 
+watch(template, val => {
+  if (!val || !val.trim()) {
+    examples.value = [];
+    variationCount.value = 0;
+  }
+});
+
 const spin = value => {
   let text = value || '';
   while (/\{[^{}]*\}/.test(text)) {
@@ -52,6 +59,12 @@ const countVariations = value => {
 };
 
 const preview = () => {
+  if (!template.value || !template.value.trim()) {
+    examples.value = [];
+    variationCount.value = 0;
+    return;
+  }
+
   variationCount.value = countVariations(template.value);
   examples.value = Array.from({ length: 3 }, () => spin(template.value));
 };
@@ -196,6 +209,7 @@ onMounted(async () => {
               label="Lihat Contoh Variasi"
               size="sm"
               type="button"
+              :disabled="!template || !template.trim()"
               @click.prevent="preview"
             />
           </div>
