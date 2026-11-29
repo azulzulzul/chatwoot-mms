@@ -140,7 +140,6 @@ onMounted(async () => {
     header-title="Broadcast WhatsApp"
     :button-label="isCreating ? 'Tutup Form' : 'Buat Kampanye'"
     @click="isCreating = !isCreating"
-    @close="isCreating = false"
   >
     <div class="flex flex-col gap-6">
       <!-- Form Buat Kampanye -->
@@ -168,7 +167,9 @@ onMounted(async () => {
           />
         </label>
         <div class="flex flex-col gap-2">
-          <NextButton label="Lihat Contoh Variasi" size="sm" @click="preview" />
+          <div>
+            <NextButton label="Lihat Contoh Variasi" size="sm" type="button" @click.prevent="preview" />
+          </div>
           <p v-if="examples.length" class="text-body-sub text-n-slate-11">
             Perkiraan variasi: {{ variationCount }}
           </p>
@@ -189,22 +190,29 @@ onMounted(async () => {
             <span class="text-body-main font-medium">Maks pesan / jendela</span>
             <input v-model.number="messagesPerWindow" type="number" min="1" class="form-input" />
           </label>
-          <label class="flex flex-col gap-1">
+          <div class="flex flex-col gap-1">
             <span class="text-body-main font-medium">Mode jumlah</span>
-            <select v-model="countMode" class="form-input">
-              <option value="fixed">Tetap (Tepat maks)</option>
-              <option value="random">Acak (1 s/d maks)</option>
-            </select>
-          </label>
+            <div class="flex items-center gap-4 h-10">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input v-model="countMode" type="radio" value="fixed" name="countModeRadio" />
+                <span class="text-body-main">Tetap</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input v-model="countMode" type="radio" value="random" name="countModeRadio" />
+                <span class="text-body-main">Acak</span>
+              </label>
+            </div>
+          </div>
           <label class="flex flex-col gap-1">
             <span class="text-body-main font-medium">Jeda min. (menit)</span>
             <input v-model.number="minGapMinutes" type="number" min="0" class="form-input" />
           </label>
         </div>
         <div class="flex justify-end gap-3 pt-2">
-          <NextButton label="Batal" color="slate" @click="isCreating = false" />
+          <NextButton label="Batal" color="slate" type="button" @click="isCreating = false" />
           <NextButton
             label="Jadwalkan Kampanye"
+            type="button"
             :disabled="!inboxId || !title || !template"
             @click="saveCampaign"
           />
@@ -221,7 +229,7 @@ onMounted(async () => {
         <p class="text-body-main text-n-slate-11 max-w-md">
           Kirim pengumuman otomatis ke pelanggan WhatsApp dengan variasi spintax dan jeda aman anti-ban.
         </p>
-        <NextButton label="Buat Kampanye Pertama" icon="i-lucide-plus" @click="isCreating = true" />
+        <NextButton label="Buat Kampanye Pertama" icon="i-lucide-plus" type="button" @click="isCreating = true" />
       </section>
 
       <!-- Ringkasan & Log jika sudah ada kampanye -->
@@ -264,6 +272,7 @@ onMounted(async () => {
                 label="Jeda"
                 size="sm"
                 color="amber"
+                type="button"
                 @click="updateCampaignStatus('pause')"
               />
               <NextButton
@@ -271,6 +280,7 @@ onMounted(async () => {
                 label="Lanjutkan"
                 size="sm"
                 color="green"
+                type="button"
                 @click="updateCampaignStatus('resume')"
               />
             </div>
@@ -342,12 +352,14 @@ onMounted(async () => {
               <NextButton
                 label="Sebelumnya"
                 size="sm"
+                type="button"
                 :disabled="page <= 1"
                 @click="page--; loadLogs()"
               />
               <NextButton
                 label="Berikutnya"
                 size="sm"
+                type="button"
                 :disabled="page >= totalPages"
                 @click="page++; loadLogs()"
               />
