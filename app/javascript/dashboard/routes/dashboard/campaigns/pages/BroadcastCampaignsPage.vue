@@ -58,9 +58,16 @@ const preview = () => {
 
 const loadLogs = async () => {
   if (!campaign.value) return;
-  const { data } = await window.axios.get(`${api.url}/${campaign.value.id}/messages`, {
-    params: { q: search.value, status: statusFilter.value || undefined, page: page.value },
-  });
+  const { data } = await window.axios.get(
+    `${api.url}/${campaign.value.id}/messages`,
+    {
+      params: {
+        q: search.value,
+        status: statusFilter.value || undefined,
+        page: page.value,
+      },
+    }
+  );
   logs.value = data.data || [];
 };
 
@@ -108,7 +115,8 @@ const updateCampaignStatus = async action => {
 
 const filteredLogs = computed(() =>
   logs.value.filter(item => {
-    const matchesStatus = !statusFilter.value || item.status === statusFilter.value;
+    const matchesStatus =
+      !statusFilter.value || item.status === statusFilter.value;
     const query = search.value.trim().toLowerCase();
     const matchesSearch =
       !query ||
@@ -119,7 +127,9 @@ const filteredLogs = computed(() =>
   })
 );
 
-const totalPages = computed(() => Math.max(1, Math.ceil(filteredLogs.value.length / pageSize)));
+const totalPages = computed(() =>
+  Math.max(1, Math.ceil(filteredLogs.value.length / pageSize))
+);
 const visibleLogs = computed(() =>
   filteredLogs.value.slice((page.value - 1) * pageSize, page.value * pageSize)
 );
@@ -127,13 +137,16 @@ const formatDate = value => (value ? new Date(value).toLocaleString() : '—');
 
 onMounted(async () => {
   if (!inboxes.value.length) await store.dispatch('inboxes/get');
-  const preferred = inboxes.value.find(item => item.name?.toLowerCase().includes('hayybrew'));
+  const preferred = inboxes.value.find(item =>
+    item.name?.toLowerCase().includes('hayybrew')
+  );
   inboxId.value = String((preferred || inboxes.value[0])?.id || '');
   await loadCampaigns();
 });
 </script>
 
 <template>
+  <!-- eslint-disable @intlify/vue-i18n/no-raw-text -->
   <CampaignLayout
     header-title="Broadcast WhatsApp"
     :button-label="isCreating ? 'Tutup Form' : 'Buat Kampanye'"
@@ -141,22 +154,35 @@ onMounted(async () => {
   >
     <div class="flex flex-col gap-6">
       <!-- Form Buat Kampanye -->
-      <section v-if="isCreating" class="p-6 bg-n-surface-2 rounded-xl border border-n-weak flex flex-col gap-4">
+      <section
+        v-if="isCreating"
+        class="p-6 bg-n-surface-2 rounded-xl border border-n-weak flex flex-col gap-4"
+      >
         <h2 class="text-heading-2">Buat Kampanye Broadcast Baru</h2>
         <label class="flex flex-col gap-1">
           <span class="text-body-main font-medium">Inbox pengirim</span>
           <select v-model="inboxId" class="form-input">
-            <option v-for="item in inboxes" :key="item.id" :value="String(item.id)">
+            <option
+              v-for="item in inboxes"
+              :key="item.id"
+              :value="String(item.id)"
+            >
               {{ item.name }}
             </option>
           </select>
         </label>
         <label class="flex flex-col gap-1">
           <span class="text-body-main font-medium">Judul kampanye</span>
-          <input v-model="title" class="form-input" placeholder="Misal: Promo Weekend HayyBrew" />
+          <input
+            v-model="title"
+            class="form-input"
+            placeholder="Misal: Promo Weekend HayyBrew"
+          />
         </label>
         <label class="flex flex-col gap-1">
-          <span class="text-body-main font-medium">Template pesan (mendukung spintax)</span>
+          <span class="text-body-main font-medium"
+            >Template pesan (mendukung spintax)</span
+          >
           <textarea
             v-model="template"
             class="form-input"
@@ -166,13 +192,23 @@ onMounted(async () => {
         </label>
         <div class="flex flex-col gap-2">
           <div>
-            <NextButton label="Lihat Contoh Variasi" size="sm" type="button" @click.prevent="preview" />
+            <NextButton
+              label="Lihat Contoh Variasi"
+              size="sm"
+              type="button"
+              @click.prevent="preview"
+            />
           </div>
           <p v-if="examples.length" class="text-body-sub text-n-slate-11">
             Perkiraan variasi: {{ variationCount }}
           </p>
-          <ul v-if="examples.length" class="list-disc pl-5 text-body-sub text-n-slate-12">
-            <li v-for="(example, index) in examples" :key="index">{{ example }}</li>
+          <ul
+            v-if="examples.length"
+            class="list-disc pl-5 text-body-sub text-n-slate-12"
+          >
+            <li v-for="(example, index) in examples" :key="index">
+              {{ example }}
+            </li>
           </ul>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
@@ -186,28 +222,53 @@ onMounted(async () => {
           </label>
           <label class="flex flex-col gap-1">
             <span class="text-body-main font-medium">Maks pesan / jendela</span>
-            <input v-model.number="messagesPerWindow" type="number" min="1" class="form-input" />
+            <input
+              v-model.number="messagesPerWindow"
+              type="number"
+              min="1"
+              class="form-input"
+            />
           </label>
           <div class="flex flex-col gap-1">
             <span class="text-body-main font-medium">Mode jumlah</span>
             <div class="flex items-center gap-4 h-10">
               <label class="flex items-center gap-2 cursor-pointer">
-                <input v-model="countMode" type="radio" value="fixed" name="countModeRadio" />
+                <input
+                  v-model="countMode"
+                  type="radio"
+                  value="fixed"
+                  name="countModeRadio"
+                />
                 <span class="text-body-main">Tetap</span>
               </label>
               <label class="flex items-center gap-2 cursor-pointer">
-                <input v-model="countMode" type="radio" value="random" name="countModeRadio" />
+                <input
+                  v-model="countMode"
+                  type="radio"
+                  value="random"
+                  name="countModeRadio"
+                />
                 <span class="text-body-main">Acak</span>
               </label>
             </div>
           </div>
           <label class="flex flex-col gap-1">
             <span class="text-body-main font-medium">Jeda min. (menit)</span>
-            <input v-model.number="minGapMinutes" type="number" min="0" class="form-input" />
+            <input
+              v-model.number="minGapMinutes"
+              type="number"
+              min="0"
+              class="form-input"
+            />
           </label>
         </div>
         <div class="flex justify-end gap-3 pt-2">
-          <NextButton label="Batal" color="slate" type="button" @click="isCreating = false" />
+          <NextButton
+            label="Batal"
+            color="slate"
+            type="button"
+            @click="isCreating = false"
+          />
           <NextButton
             label="Jadwalkan Kampanye"
             type="button"
@@ -225,20 +286,31 @@ onMounted(async () => {
         <div class="i-lucide-send text-4xl text-n-slate-10" />
         <h3 class="text-heading-2">Belum ada kampanye broadcast</h3>
         <p class="text-body-main text-n-slate-11 max-w-md">
-          Kirim pengumuman otomatis ke pelanggan WhatsApp dengan variasi spintax dan jeda aman anti-ban.
+          Kirim pengumuman otomatis ke pelanggan WhatsApp dengan variasi spintax
+          dan jeda aman anti-ban.
         </p>
-        <NextButton label="Buat Kampanye Pertama" icon="i-lucide-plus" type="button" @click="isCreating = true" />
+        <NextButton
+          label="Buat Kampanye Pertama"
+          icon="i-lucide-plus"
+          type="button"
+          @click="isCreating = true"
+        />
       </section>
 
       <!-- Ringkasan & Log jika sudah ada kampanye -->
       <section v-if="campaigns.length" class="flex flex-col gap-6">
-        <div class="p-6 bg-n-surface-2 rounded-xl border border-n-weak flex flex-col gap-4">
+        <div
+          class="p-6 bg-n-surface-2 rounded-xl border border-n-weak flex flex-col gap-4"
+        >
           <div class="flex items-center justify-between">
             <h2 class="text-heading-2">Ringkasan Kampanye</h2>
             <select
               v-model="campaign"
               class="form-input max-w-xs"
-              @change="page = 1; loadLogs()"
+              @change="
+                page = 1;
+                loadLogs();
+              "
             >
               <option v-for="item in campaigns" :key="item.id" :value="item">
                 {{ item.title }}
@@ -246,24 +318,46 @@ onMounted(async () => {
             </select>
           </div>
 
-          <div v-if="campaign" class="flex flex-wrap gap-4 items-center text-body-main text-n-slate-12">
-            <span>Total: <strong>{{ campaign.total }}</strong></span>
-            <span>Terkirim: <strong>{{ campaign.sent }}</strong></span>
-            <span>Terjadwal: <strong>{{ campaign.pending }}</strong></span>
-            <span>Gagal: <strong>{{ campaign.failed }}</strong></span>
-            <span>Opt-out: <strong>{{ campaign.opt_out }}</strong></span>
+          <div
+            v-if="campaign"
+            class="flex flex-wrap gap-4 items-center text-body-main text-n-slate-12"
+          >
+            <span
+              >Total: <strong>{{ campaign.total }}</strong></span
+            >
+            <span
+              >Terkirim: <strong>{{ campaign.sent }}</strong></span
+            >
+            <span
+              >Terjadwal: <strong>{{ campaign.pending }}</strong></span
+            >
+            <span
+              >Gagal: <strong>{{ campaign.failed }}</strong></span
+            >
+            <span
+              >Opt-out: <strong>{{ campaign.opt_out }}</strong></span
+            >
             <span>
               Mode:
               <strong>
                 {{
                   campaign.count_mode === 'random'
-                    ? 'Acak (Hari ini: ' + (campaign.daily_quota || campaign.messages_per_window) + ' dari maks ' + campaign.messages_per_window + ')'
+                    ? 'Acak (Hari ini: ' +
+                      (campaign.daily_quota || campaign.messages_per_window) +
+                      ' dari maks ' +
+                      campaign.messages_per_window +
+                      ')'
                     : 'Tetap (' + campaign.messages_per_window + ')'
                 }}
               </strong>
             </span>
-            <span>Status: <strong class="capitalize">{{ campaign.status }}</strong></span>
-            <span>Progres: <strong>{{ campaign.progress }}%</strong></span>
+            <span
+              >Status:
+              <strong class="capitalize">{{ campaign.status }}</strong></span
+            >
+            <span
+              >Progres: <strong>{{ campaign.progress }}%</strong></span
+            >
             <div class="ml-auto flex gap-2">
               <NextButton
                 v-if="campaign.status === 'active'"
@@ -286,7 +380,9 @@ onMounted(async () => {
         </div>
 
         <!-- Log Pesan -->
-        <div class="p-6 bg-n-surface-2 rounded-xl border border-n-weak flex flex-col gap-4">
+        <div
+          class="p-6 bg-n-surface-2 rounded-xl border border-n-weak flex flex-col gap-4"
+        >
           <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="text-heading-2">Log Pesan</h2>
             <div class="flex gap-3">
@@ -294,12 +390,18 @@ onMounted(async () => {
                 v-model="search"
                 class="form-input"
                 placeholder="Cari kontak atau teks..."
-                @input="page = 1; loadLogs()"
+                @input="
+                  page = 1;
+                  loadLogs();
+                "
               />
               <select
                 v-model="statusFilter"
                 class="form-input"
-                @change="page = 1; loadLogs()"
+                @change="
+                  page = 1;
+                  loadLogs();
+                "
               >
                 <option value="">Semua status</option>
                 <option value="scheduled">Terjadwal</option>
@@ -330,36 +432,52 @@ onMounted(async () => {
                 >
                   <td class="p-2">
                     <div class="font-medium">{{ item.contact_name }}</div>
-                    <div class="text-body-sub text-n-slate-11">{{ item.phone_number }}</div>
+                    <div class="text-body-sub text-n-slate-11">
+                      {{ item.phone_number }}
+                    </div>
                   </td>
                   <td class="p-2">{{ formatDate(item.scheduled_at) }}</td>
                   <td class="p-2">{{ formatDate(item.sent_at) }}</td>
                   <td class="p-2">
-                    <span class="capitalize font-medium">{{ item.status }}</span>
+                    <span class="capitalize font-medium">{{
+                      item.status
+                    }}</span>
                   </td>
-                  <td class="p-2 max-w-xs truncate">{{ item.spun_text || '—' }}</td>
-                  <td class="p-2 text-red-500">{{ item.error_message || '—' }}</td>
+                  <td class="p-2 max-w-xs truncate">
+                    {{ item.spun_text || '—' }}
+                  </td>
+                  <td class="p-2 text-red-500">
+                    {{ item.error_message || '—' }}
+                  </td>
                 </tr>
               </tbody>
             </table>
           </div>
 
           <div class="flex items-center justify-between pt-2">
-            <span class="text-body-sub text-n-slate-11">Halaman {{ page }} dari {{ totalPages }}</span>
+            <span class="text-body-sub text-n-slate-11"
+              >Halaman {{ page }} dari {{ totalPages }}</span
+            >
             <div class="flex gap-2">
               <NextButton
                 label="Sebelumnya"
                 size="sm"
                 type="button"
                 :disabled="page <= 1"
-                @click="page--; loadLogs()"
+                @click="
+                  page--;
+                  loadLogs();
+                "
               />
               <NextButton
                 label="Berikutnya"
                 size="sm"
                 type="button"
                 :disabled="page >= totalPages"
-                @click="page++; loadLogs()"
+                @click="
+                  page++;
+                  loadLogs();
+                "
               />
             </div>
           </div>

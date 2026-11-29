@@ -55,7 +55,9 @@ class BroadcastCampaignScheduler
     end
   end
 
-  def inbox_timezone = @campaign.inbox.timezone.presence || 'UTC'
+  def inbox_timezone
+    @campaign.inbox.timezone.presence || 'UTC'
+  end
 
   def time_parts(value)
     hour, minute = value.split(':').map(&:to_i)

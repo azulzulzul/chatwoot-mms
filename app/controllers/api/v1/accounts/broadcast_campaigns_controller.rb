@@ -92,14 +92,8 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
       min_gap_minutes: campaign.min_gap_minutes,
       count_mode: campaign.count_mode || 'fixed',
       daily_quota: campaign.daily_quota,
-      total: metrics[:total],
-      sent: metrics[:sent],
-      pending: metrics[:pending],
-      failed: metrics[:failed],
-      opt_out: metrics[:opt_out],
-      progress: metrics[:progress],
       messages_url: "#{request.path}/#{campaign.id}/messages"
-    }
+    }.merge(metrics)
   end
 
   def campaign_metrics(campaign)
