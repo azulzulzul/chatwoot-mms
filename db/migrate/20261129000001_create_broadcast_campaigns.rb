@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class CreateBroadcastCampaigns < ActiveRecord::Migration[7.1]
   def change
     create_table :broadcast_campaigns do |t|

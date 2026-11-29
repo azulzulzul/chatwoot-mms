@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class BroadcastCampaignScheduler
   def initialize(campaign, start_date: Time.zone.today)
     @campaign = campaign

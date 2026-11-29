@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class SpintaxService
   def spin(text)
     return text unless text.is_a?(String)

@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class CreateBroadcastOptOuts < ActiveRecord::Migration[7.1]
   def change
     create_table :broadcast_opt_outs do |t|

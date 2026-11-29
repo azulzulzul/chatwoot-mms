@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class BroadcastMessage < ApplicationRecord
   belongs_to :broadcast_campaign
   belongs_to :contact
