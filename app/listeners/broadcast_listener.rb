@@ -26,6 +26,6 @@ class BroadcastListener < BaseListener
     BroadcastMessage
       .joins(:broadcast_campaign)
       .where(contact_id: contact.id, status: :scheduled, broadcast_campaigns: { account_id: message.account_id })
-      .update_all(status: 'opt_out', updated_at: Time.current)
+      .update_all(status: 'opt_out', updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
   end
 end

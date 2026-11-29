@@ -927,7 +927,7 @@ const menuItems = computed(() => {
           to: accountScopedRoute('break_settings'),
         },
 
-{
+        {
           name: 'Settings Agent Bots',
           label: t('SIDEBAR.AGENT_BOTS'),
           icon: 'i-lucide-bot',

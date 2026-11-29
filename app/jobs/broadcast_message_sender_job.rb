@@ -22,10 +22,7 @@ class BroadcastMessageSenderJob < ApplicationJob
         return
       end
 
-      contact_inbox = campaign.inbox.contact_inboxes.find_by!(contact_id: entry.contact_id)
-      conversation = Conversation.where(inbox_id: campaign.inbox_id, contact_inbox_id: contact_inbox.id).order(last_activity_at: :desc).first
-      conversation ||= Conversation.create!(account_id: campaign.account_id, inbox_id: campaign.inbox_id, contact_id: entry.contact_id,
-                                           contact_inbox_id: contact_inbox.id, status: :open)
+      conversation = find_or_create_conversation(campaign, entry)
       spun_text = SpintaxService.new.spin(campaign.template)
       Messages::MessageBuilder.new(nil, conversation, { content: spun_text, message_type: :outgoing }).perform
       entry.update!(conversation: conversation, spun_text: spun_text, status: :sent, sent_at: Time.current)
@@ -33,7 +30,15 @@ class BroadcastMessageSenderJob < ApplicationJob
     end
   rescue StandardError => e
     entry.update(status: :failed, error_message: e.message)
-    campaign.increment!(:consecutive_failures)
+    campaign.increment!(:consecutive_failures) # rubocop:disable Rails/SkipsModelValidations
     campaign.update!(status: :paused) if campaign.consecutive_failures >= 3
+  end
+
+  def find_or_create_conversation(campaign, entry)
+    contact_inbox = campaign.inbox.contact_inboxes.find_by!(contact_id: entry.contact_id)
+    Conversation.where(inbox_id: campaign.inbox_id, contact_inbox_id: contact_inbox.id)
+                 .order(last_activity_at: :desc).first ||
+      Conversation.create!(account_id: campaign.account_id, inbox_id: campaign.inbox_id, contact_id: entry.contact_id,
+                           contact_inbox_id: contact_inbox.id, status: :open)
   end
 end

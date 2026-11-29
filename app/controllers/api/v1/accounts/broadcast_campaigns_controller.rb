@@ -79,11 +79,7 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
   end
 
   def campaign_json(campaign)
-    counts = campaign.broadcast_messages.group(:status).count
-    total = campaign.broadcast_messages.count
-    sent_count = counts['sent'].to_i
-    progress = total.zero? ? 0 : (sent_count * 100.0 / total).round
-
+    metrics = campaign_metrics(campaign)
     {
       id: campaign.id,
       title: campaign.title,
@@ -96,13 +92,27 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
       min_gap_minutes: campaign.min_gap_minutes,
       count_mode: campaign.count_mode || 'fixed',
       daily_quota: campaign.daily_quota,
+      total: metrics[:total],
+      sent: metrics[:sent],
+      pending: metrics[:pending],
+      failed: metrics[:failed],
+      opt_out: metrics[:opt_out],
+      progress: metrics[:progress],
+      messages_url: "#{request.path}/#{campaign.id}/messages"
+    }
+  end
+
+  def campaign_metrics(campaign)
+    counts = campaign.broadcast_messages.group(:status).count
+    total = counts.values.sum
+    sent = counts['sent'].to_i
+    {
       total: total,
-      sent: sent_count,
+      sent: sent,
       pending: counts['scheduled'].to_i,
       failed: counts['failed'].to_i,
       opt_out: counts['opt_out'].to_i,
-      progress: progress,
-      messages_url: "#{request.path}/#{campaign.id}/messages"
+      progress: total.zero? ? 0 : (sent * 100.0 / total).round
     }
   end
 end

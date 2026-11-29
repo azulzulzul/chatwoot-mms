@@ -7,23 +7,11 @@ class BroadcastCampaignScheduler
   end
 
   def perform
-    inbox = @campaign.inbox
-    opted_out_ids = BroadcastOptOut.where(account_id: @campaign.account_id).select(:contact_id)
-    contacts = inbox.contacts.where.not(id: opted_out_ids).order(last_activity_at: :desc)
-    contacts = contacts.where('contacts.last_activity_at >= ?', 30.days.ago) if @campaign.audience_scope == 'last_30_days'
-    remaining = contacts.where.not(id: @campaign.broadcast_messages.select(:contact_id)).to_a
-
+    remaining = eligible_contacts
     day_offset = 0
     while remaining.any?
-      max_per_window = @campaign.messages_per_window.to_i.positive? ? @campaign.messages_per_window.to_i : 5
-      current_quota = if @campaign.count_mode == 'random'
-                        rand(1..max_per_window)
-                      else
-                        max_per_window
-                      end
-
-      @campaign.update_column(:daily_quota, current_quota) if day_offset.zero?
-
+      current_quota = daily_quota
+      @campaign.update(daily_quota: current_quota) if day_offset.zero?
       batch = remaining.shift(current_quota)
       schedule_batch(batch, @start_date + day_offset.days)
       day_offset += 1
@@ -33,6 +21,20 @@ class BroadcastCampaignScheduler
   end
 
   private
+
+  def eligible_contacts
+    opted_out_ids = BroadcastOptOut.where(account_id: @campaign.account_id).select(:contact_id)
+    contacts = @campaign.inbox.contacts.where.not(id: opted_out_ids).order(last_activity_at: :desc)
+    contacts = contacts.where('contacts.last_activity_at >= ?', 30.days.ago) if @campaign.audience_scope == 'last_30_days'
+    contacts.where.not(id: @campaign.broadcast_messages.select(:contact_id)).to_a
+  end
+
+  def daily_quota
+    max_per_window = @campaign.messages_per_window.to_i.positive? ? @campaign.messages_per_window.to_i : 5
+    return rand(1..max_per_window) if @campaign.count_mode == 'random'
+
+    max_per_window
+  end
 
   def schedule_batch(contacts, date)
     return if contacts.empty?

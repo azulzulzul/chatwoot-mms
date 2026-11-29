@@ -41,21 +41,27 @@ const spin = value => {
 };
 
 const countVariations = value => {
-  let text = value || '';
-  let count = 1;
-  while (/\{[^{}]*\}/.test(text)) {
-    text = text.replace(/\{([^{}]*)\}/g, (_match, group) => {
-      const options = group.split('|');
-      count *= options.length;
-      return options[0] || '';
-    });
-  }
-  return count;
+  const text = value || '';
+  const matches = text.match(/\{[^{}]*\}/g);
+  if (!matches) return 1;
+  return matches.reduce((count, match) => {
+    const inner = match.slice(1, -1);
+    const options = inner.split('|');
+    return count * (options.length || 1);
+  }, 1);
 };
 
 const preview = () => {
   variationCount.value = countVariations(template.value);
   examples.value = Array.from({ length: 3 }, () => spin(template.value));
+};
+
+const loadLogs = async () => {
+  if (!campaign.value) return;
+  const { data } = await window.axios.get(`${api.url}/${campaign.value.id}/messages`, {
+    params: { q: search.value, status: statusFilter.value || undefined, page: page.value },
+  });
+  logs.value = data.data || [];
 };
 
 const loadCampaigns = async () => {
@@ -66,14 +72,6 @@ const loadCampaigns = async () => {
   }
   if (!campaign.value) campaign.value = data[0] || null;
   if (campaign.value) await loadLogs();
-};
-
-const loadLogs = async () => {
-  if (!campaign.value) return;
-  const { data } = await window.axios.get(`${api.url}/${campaign.value.id}/messages`, {
-    params: { q: search.value, status: statusFilter.value || undefined, page: page.value },
-  });
-  logs.value = data.data || [];
 };
 
 const saveCampaign = async () => {

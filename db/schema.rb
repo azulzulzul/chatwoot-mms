@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_11_03_142055) do
+ActiveRecord::Schema[7.1].define(version: 2026_11_29_000004) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -26,6 +26,54 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_03_142055) do
     t.datetime "updated_at", null: false
     t.index ["owner_type", "owner_id"], name: "index_access_tokens_on_owner_type_and_owner_id"
     t.index ["token"], name: "index_access_tokens_on_token", unique: true
+  end
+
+  create_table "broadcast_campaigns", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "inbox_id", null: false
+    t.string "title", null: false
+    t.text "template", null: false
+    t.string "window_start", default: "08:00", null: false
+    t.string "window_end", default: "15:30", null: false
+    t.integer "messages_per_window", default: 5, null: false
+    t.integer "min_gap_minutes", default: 30, null: false
+    t.string "status", default: "active", null: false
+    t.integer "consecutive_failures", default: 0, null: false
+    t.string "audience_scope", default: "all_opted_in", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "count_mode", default: "fixed", null: false
+    t.integer "daily_quota"
+    t.index ["account_id"], name: "index_broadcast_campaigns_on_account_id"
+    t.index ["inbox_id"], name: "index_broadcast_campaigns_on_inbox_id"
+  end
+
+  create_table "broadcast_messages", force: :cascade do |t|
+    t.bigint "broadcast_campaign_id", null: false
+    t.bigint "contact_id", null: false
+    t.bigint "conversation_id"
+    t.datetime "scheduled_at", null: false
+    t.datetime "sent_at"
+    t.string "status", default: "scheduled", null: false
+    t.text "spun_text"
+    t.text "error_message"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["broadcast_campaign_id", "contact_id"], name: "index_broadcast_messages_on_campaign_id_and_contact_id", unique: true
+    t.index ["broadcast_campaign_id"], name: "index_broadcast_messages_on_broadcast_campaign_id"
+    t.index ["contact_id"], name: "index_broadcast_messages_on_contact_id"
+    t.index ["conversation_id"], name: "index_broadcast_messages_on_conversation_id"
+    t.index ["status", "scheduled_at"], name: "index_broadcast_messages_on_status_and_scheduled_at"
+  end
+
+  create_table "broadcast_opt_outs", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "contact_id", null: false
+    t.string "phone_number"
+    t.datetime "created_at", null: false
+    t.index ["account_id", "contact_id"], name: "index_broadcast_opt_outs_on_account_id_and_contact_id", unique: true
+    t.index ["account_id"], name: "index_broadcast_opt_outs_on_account_id"
+    t.index ["contact_id"], name: "index_broadcast_opt_outs_on_contact_id"
   end
 
   create_table "account_saml_settings", force: :cascade do |t|
@@ -1856,6 +1904,13 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_03_142055) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "broadcast_campaigns", "accounts"
+  add_foreign_key "broadcast_campaigns", "inboxes"
+  add_foreign_key "broadcast_messages", "broadcast_campaigns"
+  add_foreign_key "broadcast_messages", "contacts"
+  add_foreign_key "broadcast_messages", "conversations"
+  add_foreign_key "broadcast_opt_outs", "accounts"
+  add_foreign_key "broadcast_opt_outs", "contacts"
   add_foreign_key "campaign_recipients", "accounts", on_delete: :cascade
   add_foreign_key "campaign_recipients", "campaigns", on_delete: :cascade
   add_foreign_key "campaign_recipients", "contacts", on_delete: :cascade
