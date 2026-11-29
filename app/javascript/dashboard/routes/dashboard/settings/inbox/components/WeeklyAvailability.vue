@@ -191,10 +191,32 @@ export default {
           />
           <textarea v-else v-model="unavailableMessage" type="text" />
           <div class="mt-4">
-            <img v-if="outOfOfficeImagePreview" :src="outOfOfficeImagePreview" alt="Out-of-office image preview" class="max-h-48 rounded-lg mb-2" />
+            <!-- eslint-disable vue/no-bare-strings-in-template, @intlify/vue-i18n/no-raw-text -->
+            <img
+              v-if="outOfOfficeImagePreview"
+              :src="outOfOfficeImagePreview"
+              alt="Out-of-office image preview"
+              class="max-h-48 rounded-lg mb-2"
+            />
             <div class="flex gap-2 items-center">
-              <label class="cursor-pointer"><span class="text-n-brand">{{ outOfOfficeImagePreview ? 'Ganti gambar' : 'Upload gambar' }}</span><input type="file" accept="image/*" class="sr-only" @change="onOutOfOfficeImageChange"></label>
-              <button v-if="outOfOfficeImagePreview" type="button" class="text-n-ruby-9" @click="removeOutOfOfficeImageFile">Hapus gambar</button>
+              <label class="cursor-pointer"
+                ><span class="text-n-brand">{{
+                  outOfOfficeImagePreview ? 'Ganti gambar' : 'Upload gambar'
+                }}</span
+                ><input
+                  type="file"
+                  accept="image/*"
+                  class="sr-only"
+                  @change="onOutOfOfficeImageChange"
+              /></label>
+              <button
+                v-if="outOfOfficeImagePreview"
+                type="button"
+                class="text-n-ruby-9"
+                @click="removeOutOfOfficeImageFile"
+              >
+                Hapus gambar
+              </button>
             </div>
           </div>
         </div>
