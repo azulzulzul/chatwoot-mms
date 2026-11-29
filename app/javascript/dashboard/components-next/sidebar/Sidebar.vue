@@ -921,6 +921,12 @@ const menuItems = computed(() => {
           to: accountScopedRoute('break_settings'),
         },
         {
+          name: 'Broadcast',
+          label: 'Broadcast',
+          icon: 'i-lucide-megaphone',
+          to: accountScopedRoute('broadcast_settings'),
+        },
+        {
           name: 'Settings Agent Bots',
           label: t('SIDEBAR.AGENT_BOTS'),
           icon: 'i-lucide-bot',

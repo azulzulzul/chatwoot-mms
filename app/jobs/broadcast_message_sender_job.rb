@@ -1,0 +1,37 @@
+class BroadcastMessageSenderJob < ApplicationJob
+  queue_as :low
+
+  def perform
+    BroadcastMessage.scheduled.where('scheduled_at <= ?', Time.current).includes(:broadcast_campaign, :contact).find_each do |entry|
+      send_entry(entry)
+    end
+  end
+
+  private
+
+  def send_entry(entry)
+    campaign = entry.broadcast_campaign
+    return unless campaign.active?
+
+    entry.with_lock do
+      return unless entry.scheduled?
+      if BroadcastOptOut.exists?(account_id: campaign.account_id, contact_id: entry.contact_id)
+        entry.update!(status: :opt_out)
+        return
+      end
+
+      contact_inbox = campaign.inbox.contact_inboxes.find_by!(contact_id: entry.contact_id)
+      conversation = Conversation.where(inbox_id: campaign.inbox_id, contact_inbox_id: contact_inbox.id).order(last_activity_at: :desc).first
+      conversation ||= Conversation.create!(account_id: campaign.account_id, inbox_id: campaign.inbox_id, contact_id: entry.contact_id,
+                                           contact_inbox_id: contact_inbox.id, status: :open)
+      spun_text = SpintaxService.new.spin(campaign.template)
+      Messages::MessageBuilder.new(nil, conversation, { content: spun_text, message_type: :outgoing }).perform
+      entry.update!(conversation: conversation, spun_text: spun_text, status: :sent, sent_at: Time.current)
+      campaign.update!(consecutive_failures: 0)
+    end
+  rescue StandardError => e
+    entry.update(status: :failed, error_message: e.message)
+    campaign.increment!(:consecutive_failures)
+    campaign.update!(status: :paused) if campaign.consecutive_failures >= 3
+  end
+end

@@ -1,0 +1,65 @@
+class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseController
+  before_action :set_campaign, only: %i[show update pause resume messages]
+
+  def index
+    @campaigns = Current.account.broadcast_campaigns.includes(:inbox, :broadcast_messages).order(created_at: :desc)
+    render json: @campaigns.map { |campaign| campaign_json(campaign) }
+  end
+
+  def show
+    render json: campaign_json(@campaign)
+  end
+
+  def create
+    @campaign = Current.account.broadcast_campaigns.create!(campaign_params)
+    BroadcastCampaignScheduler.new(@campaign).perform
+    render json: campaign_json(@campaign), status: :created
+  rescue ActiveRecord::RecordInvalid => e
+    render json: { error: e.record.errors.full_messages }, status: :unprocessable_entity
+  end
+
+  def update
+    @campaign.update!(campaign_params)
+    render json: campaign_json(@campaign)
+  end
+
+  def pause
+    @campaign.update!(status: :paused)
+    render json: campaign_json(@campaign)
+  end
+
+  def resume
+    @campaign.update!(status: :active, consecutive_failures: 0)
+    render json: campaign_json(@campaign)
+  end
+
+  def messages
+    scope = @campaign.broadcast_messages.includes(:contact).order(scheduled_at: :desc)
+    scope = scope.where(status: params[:status]) if params[:status].present?
+    scope = scope.joins(:contact).where('contacts.name ILIKE ? OR contacts.phone_number ILIKE ?', "%#{params[:q]}%", "%#{params[:q]}%") if params[:q].present?
+    render json: { data: scope.page(params[:page]).per(25).map { |entry| { id: entry.id, contact_name: entry.contact.name, phone_number: entry.contact.phone_number,
+                                                                              scheduled_at: entry.scheduled_at, sent_at: entry.sent_at, status: entry.status,
+                                                                              spun_text: entry.spun_text, error_message: entry.error_message } },
+                  total: scope.count, page: params[:page].to_i.clamp(1, 1_000_000) }
+  end
+
+  private
+
+  def set_campaign
+    @campaign = Current.account.broadcast_campaigns.find(params[:id])
+  end
+
+  def campaign_params
+    params.require(:broadcast_campaign).permit(:inbox_id, :title, :template, :window_start, :window_end, :messages_per_window, :min_gap_minutes, :audience_scope)
+  end
+
+  def campaign_json(campaign)
+    counts = campaign.broadcast_messages.group(:status).count
+    total = campaign.broadcast_messages.count
+    { id: campaign.id, title: campaign.title, inbox_id: campaign.inbox_id, status: campaign.status, template: campaign.template,
+      window_start: campaign.window_start, window_end: campaign.window_end, messages_per_window: campaign.messages_per_window,
+      min_gap_minutes: campaign.min_gap_minutes, total: total, sent: counts['sent'].to_i, pending: counts['scheduled'].to_i,
+      failed: counts['failed'].to_i, opt_out: counts['opt_out'].to_i, progress: total.zero? ? 0 : (counts['sent'].to_i * 100.0 / total).round,
+      messages_url: "#{request.path}/#{campaign.id}/messages" }
+  end
+end

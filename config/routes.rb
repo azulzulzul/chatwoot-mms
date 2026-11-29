@@ -192,6 +192,13 @@ Rails.application.routes.draw do
               get 'analytics/contacts', to: 'campaigns/analytics#contacts'
             end
           end
+          resources :broadcast_campaigns, only: [:index, :create, :show, :update] do
+            member do
+              post :pause
+              post :resume
+              get :messages
+            end
+          end
           resources :dashboard_apps, only: [:index, :show, :create, :update, :destroy]
           namespace :channels do
             resource :twilio_channel, only: [:create]

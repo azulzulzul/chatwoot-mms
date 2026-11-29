@@ -1,0 +1,10 @@
+class BroadcastMessage < ApplicationRecord
+  belongs_to :broadcast_campaign
+  belongs_to :contact
+  belongs_to :conversation, optional: true
+  belongs_to :account, optional: true
+
+  enum :status, { scheduled: 'scheduled', sent: 'sent', failed: 'failed', opt_out: 'opt_out' }
+  validates :scheduled_at, presence: true
+  validates :contact_id, uniqueness: { scope: :broadcast_campaign_id }
+end
