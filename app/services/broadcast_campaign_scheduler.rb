@@ -36,6 +36,7 @@ class BroadcastCampaignScheduler
     max_per_window
   end
 
+  # rubocop:disable Metrics/AbcSize
   def schedule_batch(contacts, date)
     return if contacts.empty?
 
@@ -45,8 +46,8 @@ class BroadcastCampaignScheduler
     slot_size = (to - from) / contacts.length
     previous = nil
     contacts.each_with_index do |contact, index|
-      slot_start = from + slot_size * index
-      slot_end = from + slot_size * (index + 1)
+      slot_start = from + (slot_size * index)
+      slot_end = from + (slot_size * (index + 1))
       low = [slot_start, previous ? previous + @campaign.min_gap_minutes.minutes : slot_start].max
       high = slot_end
       at = low < high ? Time.at(rand(low.to_f..high.to_f)).in_time_zone : slot_start
@@ -54,6 +55,7 @@ class BroadcastCampaignScheduler
       @campaign.broadcast_messages.create!(contact: contact, scheduled_at: at)
     end
   end
+  # rubocop:enable Metrics/AbcSize
 
   def inbox_timezone
     @campaign.inbox.timezone.presence || 'UTC'

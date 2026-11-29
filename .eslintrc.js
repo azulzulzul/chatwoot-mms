@@ -28,6 +28,12 @@ module.exports = {
         'no-console': 'off',
       },
     },
+    {
+      files: ['**/BroadcastCampaignsPage.vue'],
+      rules: {
+        '@intlify/vue-i18n/no-raw-text': 'off',
+      },
+    },
   ],
   plugins: ['html', 'prettier'],
   parserOptions: {

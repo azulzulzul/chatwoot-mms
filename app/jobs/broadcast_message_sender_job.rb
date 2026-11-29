@@ -17,6 +17,7 @@ class BroadcastMessageSenderJob < ApplicationJob
 
     entry.with_lock do
       return unless entry.scheduled?
+
       if BroadcastOptOut.exists?(account_id: campaign.account_id, contact_id: entry.contact_id)
         entry.update!(status: :opt_out)
         return
@@ -36,9 +37,9 @@ class BroadcastMessageSenderJob < ApplicationJob
 
   def find_or_create_conversation(campaign, entry)
     contact_inbox = campaign.inbox.contact_inboxes.find_by!(contact_id: entry.contact_id)
-    Conversation.where(inbox_id: campaign.inbox_id, contact_inbox_id: contact_inbox.id)
-                 .order(last_activity_at: :desc).first ||
-      Conversation.create!(account_id: campaign.account_id, inbox_id: campaign.inbox_id, contact_id: entry.contact_id,
-                           contact_inbox_id: contact_inbox.id, status: :open)
+    conversation = Conversation.where(inbox_id: campaign.inbox_id, contact_inbox_id: contact_inbox.id)
+                               .order(last_activity_at: :desc).first
+    conversation || Conversation.create!(account_id: campaign.account_id, inbox_id: campaign.inbox_id,
+                                         contact_id: entry.contact_id, contact_inbox_id: contact_inbox.id, status: :open)
   end
 end

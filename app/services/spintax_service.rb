@@ -5,9 +5,7 @@ class SpintaxService
     return text unless text.is_a?(String)
 
     result = text.dup
-    while result.match?(/\{[^{}]*\}/)
-      result = result.gsub(/\{([^{}]*)\}/) { Regexp.last_match(1).split('|').sample.to_s }
-    end
+    result = result.gsub(/\{([^{}]*)\}/) { Regexp.last_match(1).split('|').sample.to_s } while result.match?(/\{[^{}]*\}/)
     result
   rescue StandardError
     text
