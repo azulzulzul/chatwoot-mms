@@ -109,19 +109,35 @@ const save = async () => {
         ><input v-model="config.enabled" type="checkbox" /> Aktifkan balasan jam
         istirahat</label
       >
-      <label
-        >Mulai <input v-model="config.start" type="time" class="form-input"
-      /></label>
-      <label
-        >Selesai <input v-model="config.end" type="time" class="form-input"
-      /></label>
+      <label>
+        Mulai
+        <input
+          v-model="config.start"
+          type="time"
+          class="form-input"
+        />
+      </label>
+      <label>
+        Selesai
+        <input
+          v-model="config.end"
+          type="time"
+          class="form-input"
+        />
+      </label>
       <fieldset>
         <legend>Hari</legend>
-        <label v-for="day in days" :key="day" class="inline-flex gap-1 mr-3"
-          ><input v-model="config.days" type="checkbox" :value="day" />{{
-            day
-          }}</label
+        <label
+          v-for="day in days"
+          :key="day"
+          class="inline-flex gap-1 mr-3"
         >
+          <input
+            v-model="config.days"
+            type="checkbox"
+            :value="day"
+          />{{ day }}
+        </label>
       </fieldset>
       <label
         >Pesan balasan<textarea

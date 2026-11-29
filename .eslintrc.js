@@ -33,6 +33,8 @@ module.exports = {
       rules: {
         '@intlify/vue-i18n/no-raw-text': 'off',
         'vue/no-bare-strings-in-template': 'off',
+        'vue/max-attributes-per-line': 'off',
+        'vue/html-closing-bracket-newline': 'off',
       },
     },
   ],
