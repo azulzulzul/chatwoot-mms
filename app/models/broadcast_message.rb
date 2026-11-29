@@ -5,6 +5,7 @@ class BroadcastMessage < ApplicationRecord
   belongs_to :contact
   belongs_to :conversation, optional: true
   belongs_to :account, optional: true
+  belongs_to :sent_image_blob, class_name: 'ActiveStorage::Blob', optional: true
 
   enum :status, { scheduled: 'scheduled', sent: 'sent', failed: 'failed', opt_out: 'opt_out' }
   validates :scheduled_at, presence: true

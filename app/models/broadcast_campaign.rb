@@ -4,6 +4,7 @@ class BroadcastCampaign < ApplicationRecord
   belongs_to :account
   belongs_to :inbox
   has_many :broadcast_messages, dependent: :destroy
+  has_many_attached :images
 
   enum :status, { active: 'active', paused: 'paused', completed: 'completed' }
 

@@ -21,6 +21,9 @@ const minGapMinutes = ref(30);
 const countMode = ref('fixed');
 const examples = ref([]);
 const variationCount = ref(1);
+const imageFiles = ref([]);
+const imagePreviews = ref([]);
+const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 const campaigns = ref([]);
 const campaign = ref(null);
 const logs = ref([]);
@@ -95,26 +98,52 @@ const loadCampaigns = async () => {
 };
 
 const saveCampaign = async () => {
+  const filesToUpload = [...imageFiles.value];
   try {
-    const { data } = await api.create({
-      broadcast_campaign: {
-        inbox_id: inboxId.value,
-        title: title.value,
-        template: template.value,
-        window_start: windowStart.value,
-        window_end: windowEnd.value,
-        messages_per_window: messagesPerWindow.value,
-        min_gap_minutes: minGapMinutes.value,
-        count_mode: countMode.value,
-      },
+    const formData = new FormData();
+    formData.append('broadcast_campaign[inbox_id]', inboxId.value);
+    formData.append('broadcast_campaign[title]', title.value);
+    formData.append('broadcast_campaign[template]', template.value);
+    formData.append('broadcast_campaign[window_start]', windowStart.value);
+    formData.append('broadcast_campaign[window_end]', windowEnd.value);
+    formData.append(
+      'broadcast_campaign[messages_per_window]',
+      messagesPerWindow.value
+    );
+    formData.append('broadcast_campaign[min_gap_minutes]', minGapMinutes.value);
+    formData.append('broadcast_campaign[count_mode]', countMode.value);
+    filesToUpload.forEach(file => {
+      formData.append('broadcast_campaign[images][]', file);
     });
+    const { data } = await window.axios.post(api.url, formData);
     campaign.value = data;
+    imageFiles.value = [];
+    imagePreviews.value.forEach(image => URL.revokeObjectURL(image.url));
+    imagePreviews.value = [];
     isCreating.value = false;
     await loadCampaigns();
     useAlert('Kampanye berhasil dijadwalkan');
   } catch (error) {
     useAlert(error.message || 'Gagal menyimpan kampanye');
   }
+};
+
+const addImages = event => {
+  Array.from(event.target.files || []).forEach(file => {
+    if (file.size > MAX_IMAGE_SIZE) {
+      useAlert(`Ukuran ${file.name} melebihi batas maksimal 10 MB`);
+      return;
+    }
+    imageFiles.value.push(file);
+    imagePreviews.value.push({ file, url: URL.createObjectURL(file) });
+  });
+  event.target.value = '';
+};
+
+const removeImage = index => {
+  URL.revokeObjectURL(imagePreviews.value[index].url);
+  imageFiles.value.splice(index, 1);
+  imagePreviews.value.splice(index, 1);
 };
 
 const updateCampaignStatus = async action => {
@@ -276,6 +305,51 @@ onMounted(async () => {
             />
           </label>
         </div>
+        <section class="flex flex-col gap-2">
+          <label class="flex flex-col gap-1">
+            <span class="text-body-main font-medium">Gambar (opsional)</span>
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              class="form-input"
+              @change="addImages"
+            />
+          </label>
+          <p class="text-body-sub text-n-slate-11">
+            Gambar bersifat opsional. Jika mengunggah lebih dari 1 gambar, satu
+            gambar akan dipilih secara acak untuk tiap pengiriman (spintax
+            gambar). Teks pesan di atas akan menjadi caption.
+          </p>
+          <p class="text-body-sub text-n-slate-12">
+            {{
+              imageFiles.length
+                ? `${imageFiles.length} variasi gambar diunggah`
+                : 'Belum ada gambar (pesan teks saja)'
+            }}
+          </p>
+          <div class="flex flex-wrap gap-3">
+            <div
+              v-for="(image, index) in imagePreviews"
+              :key="image.url"
+              class="relative"
+            >
+              <img
+                :src="image.url"
+                :alt="image.file.name"
+                class="h-20 w-20 rounded object-cover"
+              />
+              <button
+                type="button"
+                class="absolute -top-2 -end-2 rounded-full bg-n-surface-1 p-1"
+                :aria-label="`Hapus ${image.file.name}`"
+                @click="removeImage(index)"
+              >
+                ×
+              </button>
+            </div>
+          </div>
+        </section>
         <div class="flex justify-end gap-3 pt-2">
           <NextButton
             label="Batal"
@@ -435,6 +509,7 @@ onMounted(async () => {
                   <th class="p-2">Terkirim</th>
                   <th class="p-2">Status</th>
                   <th class="p-2">Teks Hasil Spin</th>
+                  <th class="p-2">Gambar Terkirim</th>
                   <th class="p-2">Error</th>
                 </tr>
               </thead>
@@ -459,6 +534,22 @@ onMounted(async () => {
                   </td>
                   <td class="p-2 max-w-xs truncate">
                     {{ item.spun_text || '—' }}
+                  </td>
+                  <td class="p-2">
+                    <a
+                      v-if="item.sent_image"
+                      :href="item.sent_image.url"
+                      target="_blank"
+                      rel="noreferrer"
+                      :aria-label="item.sent_image.filename"
+                    >
+                      <img
+                        :src="item.sent_image.url"
+                        :alt="item.sent_image.filename"
+                        class="h-10 w-10 rounded object-cover"
+                      />
+                    </a>
+                    <span v-else>—</span>
                   </td>
                   <td class="p-2 text-red-500">
                     {{ item.error_message || '—' }}

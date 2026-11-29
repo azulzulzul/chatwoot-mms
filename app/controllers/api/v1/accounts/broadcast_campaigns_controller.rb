@@ -21,6 +21,7 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
   end
 
   def update
+    purge_images
     @campaign.update!(campaign_params)
     render json: campaign_json(@campaign)
   end
@@ -63,6 +64,7 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
       sent_at: entry.sent_at,
       status: entry.status,
       spun_text: entry.spun_text,
+      sent_image: sent_image_json(entry),
       error_message: entry.error_message
     }
   end
@@ -74,7 +76,8 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
   def campaign_params
     params.require(:broadcast_campaign).permit(
       :inbox_id, :title, :template, :window_start, :window_end,
-      :messages_per_window, :min_gap_minutes, :audience_scope, :count_mode
+      :messages_per_window, :min_gap_minutes, :audience_scope, :count_mode,
+      images: [], remove_image_ids: []
     )
   end
 
@@ -91,9 +94,38 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
       messages_per_window: campaign.messages_per_window,
       min_gap_minutes: campaign.min_gap_minutes,
       count_mode: campaign.count_mode || 'fixed',
+      images: campaign_images_json(campaign),
       daily_quota: campaign.daily_quota,
       messages_url: "#{request.path}/#{campaign.id}/messages"
     }.merge(metrics)
+  end
+
+  def purge_images
+    image_ids = params.dig(:broadcast_campaign, :remove_image_ids)
+    return if image_ids.blank?
+
+    @campaign.images.attachments.where(id: image_ids).each(&:purge)
+  end
+
+  def campaign_images_json(campaign)
+    campaign.images.map do |image|
+      {
+        id: image.id,
+        blob_id: image.blob_id,
+        filename: image.filename.to_s,
+        byte_size: image.byte_size,
+        url: Rails.application.routes.url_helpers.rails_blob_url(image.blob, only_path: true)
+      }
+    end
+  end
+
+  def sent_image_json(entry)
+    return unless entry.sent_image_blob
+
+    {
+      url: Rails.application.routes.url_helpers.rails_blob_url(entry.sent_image_blob, only_path: true),
+      filename: entry.sent_image_blob.filename.to_s
+    }
   end
 
   def campaign_metrics(campaign)

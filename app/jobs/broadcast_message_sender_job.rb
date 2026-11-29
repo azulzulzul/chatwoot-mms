@@ -25,14 +25,32 @@ class BroadcastMessageSenderJob < ApplicationJob
 
       conversation = find_or_create_conversation(campaign, entry)
       spun_text = SpintaxService.new.spin(campaign.template)
-      Messages::MessageBuilder.new(nil, conversation, { content: spun_text, message_type: :outgoing }).perform
-      entry.update!(conversation: conversation, spun_text: spun_text, status: :sent, sent_at: Time.current)
+      selected_image = campaign.images.sample if campaign.images.attached?
+      send_campaign_message(conversation, spun_text, selected_image)
+      entry.update!(conversation: conversation, spun_text: spun_text, status: :sent,
+                    sent_at: Time.current, sent_image_blob_id: selected_image&.blob_id)
       campaign.update!(consecutive_failures: 0)
     end
   rescue StandardError => e
     entry.update(status: :failed, error_message: e.message)
     campaign.increment!(:consecutive_failures) # rubocop:disable Rails/SkipsModelValidations
     campaign.update!(status: :paused) if campaign.consecutive_failures >= 3
+  end
+
+  def send_campaign_message(conversation, spun_text, selected_image)
+    unless selected_image
+      return Messages::MessageBuilder.new(nil, conversation, { content: spun_text, message_type: :outgoing }).perform
+    end
+
+    message = conversation.messages.build(
+      account_id: conversation.account_id,
+      inbox_id: conversation.inbox_id,
+      message_type: :outgoing,
+      content: spun_text
+    )
+    attachment = message.attachments.build(account_id: message.account_id, file_type: :image)
+    attachment.file.attach(selected_image.blob)
+    message.save!
   end
 
   def find_or_create_conversation(campaign, entry)

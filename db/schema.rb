@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_11_29_000004) do
+ActiveRecord::Schema[7.1].define(version: 2026_11_29_000005) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -57,6 +57,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_29_000004) do
     t.string "status", default: "scheduled", null: false
     t.text "spun_text"
     t.text "error_message"
+    t.bigint "sent_image_blob_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["broadcast_campaign_id", "contact_id"], name: "index_broadcast_messages_on_campaign_id_and_contact_id", unique: true
@@ -64,6 +65,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_29_000004) do
     t.index ["contact_id"], name: "index_broadcast_messages_on_contact_id"
     t.index ["conversation_id"], name: "index_broadcast_messages_on_conversation_id"
     t.index ["status", "scheduled_at"], name: "index_broadcast_messages_on_status_and_scheduled_at"
+    t.index ["sent_image_blob_id"], name: "index_broadcast_messages_on_sent_image_blob_id"
   end
 
   create_table "broadcast_opt_outs", force: :cascade do |t|
