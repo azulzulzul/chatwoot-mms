@@ -42,6 +42,7 @@
 class Inbox < ApplicationRecord
   has_one_attached :out_of_office_image
   attr_accessor :remove_out_of_office_image, :remove_break_image
+
   has_one_attached :break_image
 
   include Reportable

@@ -21,6 +21,7 @@ Metrics/ClassLength:
     - 'app/models/conversation.rb'
     - 'app/models/account.rb'
     - 'app/models/inbox.rb'
+    - 'app/controllers/api/v1/accounts/inboxes_controller.rb'
     - 'config/initializers/rack_attack.rb'
 
 Metrics/MethodLength:

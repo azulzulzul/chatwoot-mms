@@ -34,7 +34,10 @@ export default {
   routes: [
     {
       path: frontendURL('accounts/:accountId/settings/broadcast'),
-      redirect: to => ({ name: 'campaigns_broadcast_index', params: to.params }),
+      redirect: to => ({
+        name: 'campaigns_broadcast_index',
+        params: to.params,
+      }),
     },
     {
       path: frontendURL('accounts/:accountId/settings'),

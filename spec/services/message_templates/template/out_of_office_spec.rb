@@ -28,7 +28,7 @@ describe MessageTemplates::Template::OutOfOffice do
     end
 
     it 'attaches the inbox out of office image to the template message' do
-      image = fixture_file_upload(Rails.root.join('spec', 'fixtures', 'files', 'image.png'), 'image/png')
+      image = fixture_file_upload(Rails.root.join('spec/fixtures/files/image.png'), 'image/png')
       conversation.inbox.out_of_office_image.attach(image)
 
       described_class.new(conversation: conversation).perform
