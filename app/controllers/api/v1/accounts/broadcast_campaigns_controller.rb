@@ -50,7 +50,7 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
   end
 
   def campaign_params
-    params.require(:broadcast_campaign).permit(:inbox_id, :title, :template, :window_start, :window_end, :messages_per_window, :min_gap_minutes, :audience_scope)
+    params.require(:broadcast_campaign).permit(:inbox_id, :title, :template, :window_start, :window_end, :messages_per_window, :min_gap_minutes, :audience_scope, :count_mode)
   end
 
   def campaign_json(campaign)
@@ -58,7 +58,7 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
     total = campaign.broadcast_messages.count
     { id: campaign.id, title: campaign.title, inbox_id: campaign.inbox_id, status: campaign.status, template: campaign.template,
       window_start: campaign.window_start, window_end: campaign.window_end, messages_per_window: campaign.messages_per_window,
-      min_gap_minutes: campaign.min_gap_minutes, total: total, sent: counts['sent'].to_i, pending: counts['scheduled'].to_i,
+      min_gap_minutes: campaign.min_gap_minutes, count_mode: campaign.count_mode || 'fixed', daily_quota: campaign.daily_quota, total: total, sent: counts['sent'].to_i, pending: counts['scheduled'].to_i,
       failed: counts['failed'].to_i, opt_out: counts['opt_out'].to_i, progress: total.zero? ? 0 : (counts['sent'].to_i * 100.0 / total).round,
       messages_url: "#{request.path}/#{campaign.id}/messages" }
   end

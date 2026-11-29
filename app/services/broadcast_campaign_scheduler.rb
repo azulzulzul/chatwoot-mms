@@ -10,15 +10,31 @@ class BroadcastCampaignScheduler
     contacts = inbox.contacts.where.not(id: opted_out_ids).order(last_activity_at: :desc)
     contacts = contacts.where('contacts.last_activity_at >= ?', 30.days.ago) if @campaign.audience_scope == 'last_30_days'
     remaining = contacts.where.not(id: @campaign.broadcast_messages.select(:contact_id)).to_a
-    remaining.each_slice(@campaign.messages_per_window).with_index do |batch, day_offset|
+
+    day_offset = 0
+    while remaining.any?
+      max_per_window = @campaign.messages_per_window.to_i.positive? ? @campaign.messages_per_window.to_i : 5
+      current_quota = if @campaign.count_mode == 'random'
+                        rand(1..max_per_window)
+                      else
+                        max_per_window
+                      end
+
+      @campaign.update_column(:daily_quota, current_quota) if day_offset.zero?
+
+      batch = remaining.shift(current_quota)
       schedule_batch(batch, @start_date + day_offset.days)
+      day_offset += 1
     end
+
     @campaign.broadcast_messages
   end
 
   private
 
   def schedule_batch(contacts, date)
+    return if contacts.empty?
+
     from = date.in_time_zone(inbox_timezone).change(**time_parts(@campaign.window_start))
     to = date.in_time_zone(inbox_timezone).change(**time_parts(@campaign.window_end))
     to += 1.day if to <= from

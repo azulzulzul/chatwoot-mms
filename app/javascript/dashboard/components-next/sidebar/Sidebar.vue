@@ -769,6 +769,12 @@ const menuItems = computed(() => {
           label: t('SIDEBAR.WHATSAPP'),
           to: accountScopedRoute('campaigns_whatsapp_index'),
         },
+        {
+          name: 'Broadcast',
+          label: 'Broadcast',
+          icon: 'i-lucide-send',
+          to: accountScopedRoute('campaigns_broadcast_index'),
+        },
       ],
     },
     {
@@ -920,13 +926,8 @@ const menuItems = computed(() => {
           icon: 'i-lucide-coffee',
           to: accountScopedRoute('break_settings'),
         },
-        {
-          name: 'Broadcast',
-          label: 'Broadcast',
-          icon: 'i-lucide-megaphone',
-          to: accountScopedRoute('broadcast_settings'),
-        },
-        {
+
+{
           name: 'Settings Agent Bots',
           label: t('SIDEBAR.AGENT_BOTS'),
           icon: 'i-lucide-bot',

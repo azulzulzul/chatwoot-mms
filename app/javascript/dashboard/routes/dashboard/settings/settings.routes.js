@@ -10,7 +10,6 @@ import assignmentPolicy from './assignmentPolicy/assignmentPolicy.routes';
 import agentBot from './agentBots/agentBot.routes';
 import attributes from './attributes/attributes.routes';
 import automation from './automation/automation.routes';
-import broadcast from './broadcast/broadcast.routes';
 import breakSettings from './break/break.routes';
 import auditlogs from './auditlogs/audit.routes';
 import billing from './billing/billing.routes';
@@ -34,6 +33,10 @@ import data from './data/data.routes';
 export default {
   routes: [
     {
+      path: frontendURL('accounts/:accountId/settings/broadcast'),
+      redirect: to => ({ name: 'campaigns_broadcast_index', params: to.params }),
+    },
+    {
       path: frontendURL('accounts/:accountId/settings'),
       name: 'settings_home',
       meta: {
@@ -56,7 +59,6 @@ export default {
     ...agentBot.routes,
     ...attributes.routes,
     ...automation.routes,
-    ...broadcast.routes,
     ...breakSettings.routes,
     ...auditlogs.routes,
     ...billing.routes,

@@ -5,7 +5,8 @@ class BroadcastCampaign < ApplicationRecord
 
   enum :status, { active: 'active', paused: 'paused', completed: 'completed' }
 
-  validates :title, :template, :window_start, :window_end, presence: true
+  validates :title, :template, presence: true
+  validates :count_mode, inclusion: { in: %w[fixed random] }
   validates :messages_per_window, numericality: { only_integer: true, greater_than: 0 }
   validates :min_gap_minutes, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validate :inbox_belongs_to_account
