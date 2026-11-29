@@ -14,7 +14,8 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
 
   def create
     @campaign = Current.account.broadcast_campaigns.create!(campaign_params)
-    BroadcastCampaignScheduler.new(@campaign).perform
+    start_date = @campaign.start_date.presence || Time.zone.today
+    BroadcastCampaignScheduler.new(@campaign, start_date: start_date).perform
     render json: campaign_json(@campaign), status: :created
   rescue ActiveRecord::RecordInvalid => e
     render json: { error: e.record.errors.full_messages }, status: :unprocessable_entity
@@ -41,6 +42,16 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
     paginated = scope.page(params[:page]).per(25)
     records = paginated.map { |entry| serialize_message(entry) }
     render json: { data: records, total: scope.count, page: params[:page].to_i.clamp(1, 1_000_000) }
+  end
+
+  def eligible_count
+    inbox = Current.account.inboxes.find_by(id: params[:inbox_id])
+    return render json: { count: 0 } unless inbox
+
+    opted_out_ids = BroadcastOptOut.where(account_id: Current.account.id).select(:contact_id)
+    scope = inbox.contacts.where.not(id: opted_out_ids)
+    scope = scope.where('contacts.last_activity_at >= ?', 30.days.ago) if params[:audience_scope] == 'last_30_days'
+    render json: { count: scope.count }
   end
 
   private
@@ -77,6 +88,7 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
     params.require(:broadcast_campaign).permit(
       :inbox_id, :title, :template, :window_start, :window_end,
       :messages_per_window, :min_gap_minutes, :audience_scope, :count_mode,
+      :start_date,
       images: [], remove_image_ids: []
     )
   end
@@ -85,6 +97,7 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
     metrics = campaign_metrics(campaign)
     {
       id: campaign.id,
+      start_date: campaign.start_date,
       title: campaign.title,
       inbox_id: campaign.inbox_id,
       status: campaign.status,
@@ -132,13 +145,18 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
     counts = campaign.broadcast_messages.group(:status).count
     total = counts.values.sum
     sent = counts['sent'].to_i
+    last_scheduled = campaign.broadcast_messages.maximum(:scheduled_at)
+    days_left = last_scheduled ? [(last_scheduled.to_date - Time.zone.today).to_i, 0].max : 0
+    days_left = 0 if total.positive? && sent >= total
     {
       total: total,
       sent: sent,
       pending: counts['scheduled'].to_i,
       failed: counts['failed'].to_i,
       opt_out: counts['opt_out'].to_i,
-      progress: total.zero? ? 0 : (sent * 100.0 / total).round
+      progress: total.zero? ? 0 : (sent * 100.0 / total).round,
+      estimated_finish_at: last_scheduled,
+      estimated_days_left: days_left
     }
   end
 end

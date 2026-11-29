@@ -1,18 +1,21 @@
 # frozen_string_literal: true
 
 class BroadcastCampaignScheduler
+  FREQUENT_MESSAGE_THRESHOLD = 3
+  RARE_SHARE = 0.1
+
   def initialize(campaign, start_date: Time.zone.today)
     @campaign = campaign
     @start_date = start_date
   end
 
   def perform
-    remaining = eligible_contacts
+    frequent_contacts, rare_contacts = partition_eligible_contacts
     day_offset = 0
-    while remaining.any?
+    while frequent_contacts.any? || rare_contacts.any?
       current_quota = daily_quota
       @campaign.update(daily_quota: current_quota) if day_offset.zero?
-      batch = remaining.shift(current_quota)
+      batch = take_daily_batch(frequent_contacts, rare_contacts, current_quota)
       schedule_batch(batch, @start_date + day_offset.days)
       day_offset += 1
     end
@@ -22,11 +25,33 @@ class BroadcastCampaignScheduler
 
   private
 
-  def eligible_contacts
+  def eligible_contacts_scope
     opted_out_ids = BroadcastOptOut.where(account_id: @campaign.account_id).select(:contact_id)
-    contacts = @campaign.inbox.contacts.where.not(id: opted_out_ids).order(last_activity_at: :desc)
+    contacts = @campaign.inbox.contacts.where.not(id: opted_out_ids)
     contacts = contacts.where('contacts.last_activity_at >= ?', 30.days.ago) if @campaign.audience_scope == 'last_30_days'
-    contacts.where.not(id: @campaign.broadcast_messages.select(:contact_id)).to_a
+    contacts.where.not(id: @campaign.broadcast_messages.select(:contact_id))
+  end
+
+  def partition_eligible_contacts
+    scope = eligible_contacts_scope
+    incoming_counts = Message.joins(:conversation)
+                             .where(conversations: { inbox_id: @campaign.inbox_id }, message_type: :incoming)
+                             .where(conversations: { contact_id: scope.select(:id) })
+                             .group('conversations.contact_id')
+                             .count
+    contacts = scope.order(last_activity_at: :desc).to_a
+    contacts.sort_by! { |contact| [-incoming_counts.fetch(contact.id, 0), -contact.last_activity_at.to_f] }
+    contacts.partition { |contact| incoming_counts.fetch(contact.id, 0) >= FREQUENT_MESSAGE_THRESHOLD }
+  end
+
+  def take_daily_batch(frequent, rare, quota)
+    rare_take = [(quota * RARE_SHARE).round, rare.length].min
+    frequent_take = [quota - rare_take, frequent.length].min
+    remaining = quota - frequent_take - rare_take
+    rare_take += [remaining, rare.length - rare_take].min
+    remaining = quota - frequent_take - rare_take
+    frequent_take += [remaining, frequent.length - frequent_take].min
+    frequent.shift(frequent_take) + rare.shift(rare_take)
   end
 
   def daily_quota

@@ -193,6 +193,7 @@ Rails.application.routes.draw do
             end
           end
           resources :broadcast_campaigns, only: [:index, :create, :show, :update] do
+            collection { get :eligible_count }
             member do
               post :pause
               post :resume

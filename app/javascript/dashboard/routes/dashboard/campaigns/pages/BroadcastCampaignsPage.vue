@@ -19,6 +19,10 @@ const windowEnd = ref('15:30');
 const messagesPerWindow = ref(5);
 const minGapMinutes = ref(30);
 const countMode = ref('fixed');
+const startMode = ref('now');
+const startDate = ref('');
+const eligibleCount = ref(0);
+const todayDateStr = new Date().toISOString().slice(0, 10);
 const examples = ref([]);
 const variationCount = ref(1);
 const imageFiles = ref([]);
@@ -31,6 +35,35 @@ const search = ref('');
 const statusFilter = ref('');
 const page = ref(1);
 const pageSize = 25;
+
+const fetchEligibleCount = async () => {
+  if (!inboxId.value) {
+    eligibleCount.value = 0;
+    return;
+  }
+  const { data } = await window.axios.get(`${api.url}/eligible_count`, {
+    params: { inbox_id: inboxId.value },
+  });
+  eligibleCount.value = data.count || 0;
+};
+
+const finishEstimate = computed(() => {
+  const effectiveDaily =
+    countMode.value === 'random'
+      ? (Number(messagesPerWindow.value || 5) + 1) / 2
+      : Number(messagesPerWindow.value || 5);
+  const estDays = Math.ceil(eligibleCount.value / (effectiveDaily || 1));
+  const base =
+    startMode.value === 'custom' && startDate.value
+      ? new Date(startDate.value)
+      : new Date();
+  const finishDate = new Date(
+    base.getTime() + Math.max(0, estDays - 1) * 86400000
+  );
+  return { effectiveDaily, estDays, finishDate };
+});
+
+watch(inboxId, fetchEligibleCount);
 
 watch(template, val => {
   if (!val || !val.trim()) {
@@ -112,6 +145,10 @@ const saveCampaign = async () => {
     );
     formData.append('broadcast_campaign[min_gap_minutes]', minGapMinutes.value);
     formData.append('broadcast_campaign[count_mode]', countMode.value);
+    formData.append(
+      'broadcast_campaign[start_date]',
+      startMode.value === 'custom' ? startDate.value : ''
+    );
     filesToUpload.forEach(file => {
       formData.append('broadcast_campaign[images][]', file);
     });
@@ -175,7 +212,7 @@ const totalPages = computed(() =>
 const visibleLogs = computed(() =>
   filteredLogs.value.slice((page.value - 1) * pageSize, page.value * pageSize)
 );
-const formatDate = value => (value ? new Date(value).toLocaleString() : '—');
+const formatDate = value => (value ? new Date(value).toLocaleDateString() : '—');
 
 onMounted(async () => {
   if (!inboxes.value.length) await store.dispatch('inboxes/get');
@@ -183,6 +220,7 @@ onMounted(async () => {
     item.name?.toLowerCase().includes('hayybrew')
   );
   inboxId.value = String((preferred || inboxes.value[0])?.id || '');
+  await fetchEligibleCount();
   await loadCampaigns();
 });
 </script>
@@ -213,6 +251,34 @@ onMounted(async () => {
             </option>
           </select>
         </label>
+        <fieldset class="flex flex-col gap-2">
+          <legend class="text-body-main font-medium">Tanggal mulai</legend>
+          <label class="flex items-center gap-2">
+            <input
+              v-model="startMode"
+              type="radio"
+              value="now"
+              name="startMode"
+            />
+            <span>Mulai sekarang (hari ini)</span>
+          </label>
+          <label class="flex items-center gap-2">
+            <input
+              v-model="startMode"
+              type="radio"
+              value="custom"
+              name="startMode"
+            />
+            <span>Jadwalkan tanggal tertentu</span>
+          </label>
+          <input
+            v-if="startMode === 'custom'"
+            v-model="startDate"
+            type="date"
+            :min="todayDateStr"
+            class="form-input"
+          />
+        </fieldset>
         <label class="flex flex-col gap-1">
           <span class="text-body-main font-medium">Judul kampanye</span>
           <input
@@ -263,6 +329,13 @@ onMounted(async () => {
             <span class="text-body-main font-medium">Jam selesai</span>
             <input v-model="windowEnd" type="time" class="form-input" />
           </label>
+          <p class="md:col-span-5 text-body-sub text-n-slate-11">
+            {{
+              eligibleCount === 0
+                ? 'Belum ada kontak yang bisa dikirimi di inbox ini'
+                : `Dari ${eligibleCount} kontak di inbox ini, dengan ~${finishEstimate.effectiveDaily} pesan/hari, perkiraan selesai ~${finishEstimate.estDays} hari (${formatDate(finishEstimate.finishDate)})`
+            }}
+          </p>
           <label class="flex flex-col gap-1">
             <span class="text-body-main font-medium">Maks pesan / jendela</span>
             <input
@@ -443,6 +516,17 @@ onMounted(async () => {
               >Status:
               <strong class="capitalize">{{ campaign.status }}</strong></span
             >
+            <span>
+              Mulai:
+              {{ campaign.start_date ? formatDate(campaign.start_date) : 'Hari ini' }}
+            </span>
+            <span>
+              {{
+                campaign.progress === 100 || campaign.status === 'completed'
+                  ? 'Perkiraan selesai: Selesai'
+                  : `Perkiraan selesai: ${campaign.estimated_days_left} hari lagi (${formatDate(campaign.estimated_finish_at)})`
+              }}
+            </span>
             <span
               >Progres: <strong>{{ campaign.progress }}%</strong></span
             >
