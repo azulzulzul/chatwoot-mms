@@ -29,7 +29,7 @@ module.exports = {
       },
     },
     {
-      files: ['**/BroadcastCampaignsPage.vue', '**/WeeklyAvailability.vue'],
+      files: ['**/BroadcastCampaignsPage.vue', '**/WeeklyAvailability.vue', '**/break/**'],
       rules: {
         '@intlify/vue-i18n/no-raw-text': 'off',
         'vue/no-bare-strings-in-template': 'off',

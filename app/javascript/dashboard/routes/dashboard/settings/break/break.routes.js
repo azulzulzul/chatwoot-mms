@@ -8,7 +8,10 @@ export default {
       path: frontendURL('accounts/:accountId/settings/break'),
       component: SettingsWrapper,
       children: [
-        { path: '', redirect: to => ({ name: 'break_settings', params: to.params }) },
+        {
+          path: '',
+          redirect: to => ({ name: 'break_settings', params: to.params }),
+        },
         {
           path: 'list',
           name: 'break_settings',
