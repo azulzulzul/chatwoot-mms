@@ -15,8 +15,8 @@ RSpec.describe BroadcastCampaignScheduler do
                                                     contact_inbox: frequent_inbox)
       rare_conversation = create(:conversation, account: account, inbox: inbox, contact: rare_contact,
                                                 contact_inbox: rare_inbox)
-      create_list(:message, 3, account: account, inbox: inbox, conversation: frequent_conversation,
-                              message_type: :incoming)
+      create_list(:message, 3,
+                  account: account, inbox: inbox, conversation: frequent_conversation, message_type: :incoming)
       create(:message, account: account, inbox: inbox, conversation: rare_conversation, message_type: :incoming)
       campaign = BroadcastCampaign.create!(account: account, inbox: inbox, title: 'Test', template: 'Hello',
                                            messages_per_window: 2, min_gap_minutes: 0)

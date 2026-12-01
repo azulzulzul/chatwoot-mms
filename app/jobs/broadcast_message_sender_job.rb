@@ -54,9 +54,8 @@ class BroadcastMessageSenderJob < ApplicationJob
   end
 
   def send_campaign_message(conversation, spun_text, selected_image)
-    unless selected_image
-      return Messages::MessageBuilder.new(nil, conversation, { content: spun_text, message_type: :outgoing }).perform
-    end
+    params = { content: spun_text, message_type: :outgoing }
+    return Messages::MessageBuilder.new(nil, conversation, params).perform unless selected_image
 
     message = conversation.messages.build(
       account_id: conversation.account_id,

@@ -22,7 +22,7 @@ RSpec.describe BroadcastMessageSenderJob do
 
       described_class.perform_now
       expect(entry.reload).to be_sent
-      expect { described_class.perform_now }.not_to change { entry.reload.status }
+      expect { described_class.perform_now }.not_to(change { entry.reload.status })
       expect(Messages::MessageBuilder).to have_received(:new).once
     end
 
