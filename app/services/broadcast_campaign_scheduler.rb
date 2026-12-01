@@ -28,6 +28,7 @@ class BroadcastCampaignScheduler
   def eligible_contacts_scope
     opted_out_ids = BroadcastOptOut.where(account_id: @campaign.account_id).select(:contact_id)
     contacts = @campaign.inbox.contacts.distinct.where.not(id: opted_out_ids)
+    contacts = contacts.where.not(phone_number: '+123456')
     contacts = contacts.where('contacts.last_activity_at >= ?', 30.days.ago) if @campaign.audience_scope == 'last_30_days'
     contacts.where.not(id: @campaign.broadcast_messages.select(:contact_id))
   end

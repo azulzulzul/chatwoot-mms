@@ -54,6 +54,7 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
 
     opted_out_ids = BroadcastOptOut.where(account_id: Current.account.id).select(:contact_id)
     scope = inbox.contacts.distinct.where.not(id: opted_out_ids)
+    scope = scope.where.not(phone_number: '+123456')
     scope = scope.where('contacts.last_activity_at >= ?', 30.days.ago) if params[:audience_scope] == 'last_30_days'
     render json: { count: scope.count }
   end
