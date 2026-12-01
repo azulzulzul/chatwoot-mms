@@ -14,25 +14,41 @@ class BroadcastMessageSenderJob < ApplicationJob
   def send_entry(entry)
     campaign = entry.broadcast_campaign
     return unless campaign.active?
+    return unless claim_entry!(entry)
 
-    entry.with_lock do
-      return unless entry.scheduled?
-
-      if BroadcastOptOut.exists?(account_id: campaign.account_id, contact_id: entry.contact_id)
-        entry.update!(status: :opt_out)
-        return
-      end
-
-      conversation = find_or_create_conversation(campaign, entry)
-      spun_text = SpintaxService.new.spin(campaign.template)
-      selected_image = campaign.images.sample if campaign.images.attached?
-      send_campaign_message(conversation, spun_text, selected_image)
-      entry.update!(conversation: conversation, spun_text: spun_text, status: :sent,
-                    sent_at: Time.current, sent_image_blob_id: selected_image&.blob_id)
-      campaign.update!(consecutive_failures: 0)
+    if BroadcastOptOut.exists?(account_id: campaign.account_id, contact_id: entry.contact_id)
+      entry.update!(status: :opt_out)
+      return
     end
+
+    deliver_entry(campaign, entry)
   rescue StandardError => e
-    entry.update(status: :failed, error_message: e.message)
+    handle_failure(campaign, entry, e)
+  end
+
+  def claim_entry!(entry)
+    entry.with_lock do
+      return false unless entry.scheduled?
+
+      entry.update!(status: :processing)
+      true
+    end
+  end
+
+  def deliver_entry(campaign, entry)
+    conversation = find_or_create_conversation(campaign, entry)
+    spun_text = SpintaxService.new.spin(campaign.template)
+    selected_image = campaign.images.sample if campaign.images.attached?
+    send_campaign_message(conversation, spun_text, selected_image)
+    entry.update!(conversation: conversation, spun_text: spun_text, status: :sent,
+                  sent_at: Time.current, sent_image_blob_id: selected_image&.blob_id)
+    campaign.update!(consecutive_failures: 0)
+  end
+
+  def handle_failure(campaign, entry, error)
+    entry.update!(status: :failed, error_message: error.message) if entry&.processing?
+    return unless campaign
+
     campaign.increment!(:consecutive_failures) # rubocop:disable Rails/SkipsModelValidations
     campaign.update!(status: :paused) if campaign.consecutive_failures >= 3
   end

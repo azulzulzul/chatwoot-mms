@@ -38,4 +38,12 @@ RSpec.context 'with valid schedule.yml' do
       end
     end
   end
+
+  it 'runs the broadcast sender every minute' do
+    schedule = Sidekiq::Cron::Support.load_yaml(ERB.new(Rails.root.join('config/schedule.yml').read).result)
+
+    expect(schedule['broadcast_message_sender_job']).to include(
+      'cron' => '* * * * *', 'class' => 'BroadcastMessageSenderJob', 'queue' => 'scheduled_jobs'
+    )
+  end
 end

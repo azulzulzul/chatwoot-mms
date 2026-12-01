@@ -38,6 +38,7 @@ class BroadcastCampaignScheduler
                              .where(conversations: { inbox_id: @campaign.inbox_id }, message_type: :incoming)
                              .where(conversations: { contact_id: scope.select(:id) })
                              .group('conversations.contact_id')
+                             .reorder(nil)
                              .count
     contacts = scope.order(last_activity_at: :desc).to_a
     contacts.sort_by! { |contact| [-incoming_counts.fetch(contact.id, 0), -contact.last_activity_at.to_f] }
