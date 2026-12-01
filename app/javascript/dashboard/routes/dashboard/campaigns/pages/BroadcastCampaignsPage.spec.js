@@ -141,24 +141,29 @@ describe('BroadcastCampaignsPage', () => {
       minute: '2-digit',
       hour12: false,
     };
-    mocks.axiosGet.mockResolvedValueOnce({
-      data: {
-        data: [
-          {
-            id: 10,
-            contact_name: 'Budi',
-            phone_number: '+628123456789',
-            scheduled_at: scheduledAt,
-            sent_at: sentAt,
-            status: 'sent',
-            spun_text: 'Halo Budi',
+    mocks.axiosGet.mockImplementation(url => {
+      if (url.endsWith('/messages')) {
+        return Promise.resolve({
+          data: {
+            data: [
+              {
+                id: 10,
+                contact_name: 'Budi',
+                phone_number: '+628123456789',
+                scheduled_at: scheduledAt,
+                sent_at: sentAt,
+                status: 'sent',
+                spun_text: 'Halo Budi',
+              },
+            ],
+            total: 1,
+            page: 1,
+            per_page: 25,
+            total_pages: 1,
           },
-        ],
-        total: 1,
-        page: 1,
-        per_page: 25,
-        total_pages: 1,
-      },
+        });
+      }
+      return Promise.resolve({ data: { count: 0 } });
     });
 
     const wrapper = mountPage();
