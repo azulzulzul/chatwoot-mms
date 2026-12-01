@@ -11,6 +11,8 @@ const inboxes = computed(() => store.getters['inboxes/getInboxes']);
 const api = new ApiClient('broadcast_campaigns', { accountScoped: true });
 
 const isCreating = ref(false);
+const isEditing = ref(false);
+const editingCampaignId = ref(null);
 const inboxId = ref('');
 const title = ref('');
 const template = ref('');
@@ -27,16 +29,20 @@ const examples = ref([]);
 const variationCount = ref(1);
 const imageFiles = ref([]);
 const imagePreviews = ref([]);
+const existingImages = ref([]);
+const removedImageIds = ref([]);
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 const STATUS_CLASSES = {
   active: 'bg-n-teal-2 text-n-teal-11',
   paused: 'bg-n-amber-2 text-n-amber-11',
   completed: 'bg-n-slate-3 text-n-slate-11',
+  cancelled: 'bg-n-slate-3 text-n-slate-11',
 };
 const STATUS_LABELS = {
   active: 'Aktif',
   paused: 'Dijeda',
   completed: 'Selesai',
+  cancelled: 'Dibatalkan',
 };
 const campaigns = ref([]);
 const campaign = ref(null);
@@ -149,9 +155,11 @@ const loadCampaigns = async () => {
 
 const saveCampaign = async () => {
   const filesToUpload = [...imageFiles.value];
+  const wasEditing = isEditing.value;
   try {
     const formData = new FormData();
-    formData.append('broadcast_campaign[inbox_id]', inboxId.value);
+    if (!isEditing.value)
+      formData.append('broadcast_campaign[inbox_id]', inboxId.value);
     formData.append('broadcast_campaign[title]', title.value);
     formData.append('broadcast_campaign[template]', template.value);
     formData.append('broadcast_campaign[window_start]', windowStart.value);
@@ -162,23 +170,111 @@ const saveCampaign = async () => {
     );
     formData.append('broadcast_campaign[min_gap_minutes]', minGapMinutes.value);
     formData.append('broadcast_campaign[count_mode]', countMode.value);
-    formData.append(
-      'broadcast_campaign[start_date]',
-      startMode.value === 'custom' ? startDate.value : ''
-    );
+    if (!isEditing.value) {
+      formData.append(
+        'broadcast_campaign[start_date]',
+        startMode.value === 'custom' ? startDate.value : ''
+      );
+    } else {
+      removedImageIds.value.forEach(id =>
+        formData.append('broadcast_campaign[remove_image_ids][]', id)
+      );
+    }
     filesToUpload.forEach(file => {
       formData.append('broadcast_campaign[images][]', file);
     });
-    const { data } = await window.axios.post(api.url, formData);
+    const endpoint = isEditing.value
+      ? `${api.url}/${editingCampaignId.value}`
+      : api.url;
+    const { data } = isEditing.value
+      ? await window.axios.patch(endpoint, formData)
+      : await window.axios.post(endpoint, formData);
     campaign.value = data;
     imageFiles.value = [];
     imagePreviews.value.forEach(image => URL.revokeObjectURL(image.url));
     imagePreviews.value = [];
+    existingImages.value = [];
+    removedImageIds.value = [];
+    isEditing.value = false;
+    editingCampaignId.value = null;
     isCreating.value = false;
     await loadCampaigns();
-    useAlert('Kampanye berhasil dijadwalkan');
+    useAlert(
+      wasEditing
+        ? 'Kampanye berhasil diperbarui'
+        : 'Kampanye berhasil dijadwalkan'
+    );
   } catch (error) {
-    useAlert(error.message || 'Gagal menyimpan kampanye');
+    useAlert(
+      error.response?.data?.error || error.message || 'Gagal menyimpan kampanye'
+    );
+  }
+};
+
+const openEdit = () => {
+  if (!campaign.value || !['active', 'paused'].includes(campaign.value.status))
+    return;
+  isEditing.value = true;
+  isCreating.value = true;
+  editingCampaignId.value = campaign.value.id;
+  inboxId.value = String(campaign.value.inbox_id);
+  title.value = campaign.value.title;
+  template.value = campaign.value.template;
+  windowStart.value = campaign.value.window_start;
+  windowEnd.value = campaign.value.window_end;
+  messagesPerWindow.value = campaign.value.messages_per_window;
+  minGapMinutes.value = campaign.value.min_gap_minutes;
+  countMode.value = campaign.value.count_mode;
+  existingImages.value = [...(campaign.value.images || [])];
+  removedImageIds.value = [];
+};
+
+const removeExistingImage = image => {
+  removedImageIds.value.push(image.id);
+  existingImages.value = existingImages.value.filter(
+    item => item.id !== image.id
+  );
+};
+
+const cancelCampaign = async () => {
+  if (
+    !campaign.value ||
+    !window.confirm(
+      `Batalkan campaign ini? Sisa antrean (${campaign.value.pending || 0} pesan) akan dihapus dan tidak akan terkirim.`
+    )
+  )
+    return;
+  try {
+    await window.axios.post(`${api.url}/${campaign.value.id}/cancel`);
+    await loadCampaigns();
+    useAlert('Campaign berhasil dibatalkan');
+  } catch (error) {
+    useAlert(
+      error.response?.data?.error ||
+        error.message ||
+        'Gagal membatalkan campaign'
+    );
+  }
+};
+
+const deleteScheduledMessage = async item => {
+  if (
+    !window.confirm(
+      'Hapus nomor ini dari antrean? Sisa antrean akan dihitung ulang.'
+    )
+  )
+    return;
+  try {
+    await window.axios.delete(
+      `${api.url}/${campaign.value.id}/messages/${item.id}`
+    );
+    await loadCampaigns();
+    useAlert('Nomor dihapus dari antrean');
+  } catch (error) {
+    useAlert(
+      error.response?.data?.error || error.message || 'Gagal menghapus nomor'
+    );
+    await loadLogs();
   }
 };
 
@@ -281,7 +377,10 @@ onMounted(async () => {
   <CampaignLayout
     header-title="Broadcast WhatsApp"
     :button-label="isCreating ? 'Tutup Form' : 'Buat Kampanye'"
-    @click="isCreating = !isCreating"
+    @click="
+      isCreating = !isCreating;
+      isEditing = false;
+    "
   >
     <div class="flex flex-col gap-6">
       <!-- Form Buat Kampanye -->
@@ -289,10 +388,16 @@ onMounted(async () => {
         v-if="isCreating"
         class="p-6 bg-n-surface-2 rounded-xl border border-n-weak flex flex-col gap-4"
       >
-        <h2 class="text-heading-2">Buat Kampanye Broadcast Baru</h2>
+        <h2 class="text-heading-2">
+          {{
+            isEditing
+              ? 'Ubah Kampanye Broadcast'
+              : 'Buat Kampanye Broadcast Baru'
+          }}
+        </h2>
         <label class="flex flex-col gap-1">
           <span class="text-body-main font-medium">Inbox pengirim</span>
-          <select v-model="inboxId" class="form-input">
+          <select v-model="inboxId" class="form-input" :disabled="isEditing">
             <option
               v-for="item in inboxes"
               :key="item.id"
@@ -301,12 +406,16 @@ onMounted(async () => {
               {{ item.name }}
             </option>
           </select>
+          <span v-if="isEditing" class="text-body-sub text-n-slate-11"
+            >Inbox tidak bisa diubah saat campaign berjalan.</span
+          >
         </label>
         <fieldset class="flex flex-col gap-2">
           <legend class="text-body-main font-medium">Tanggal mulai</legend>
           <label class="flex items-center gap-2">
             <input
               v-model="startMode"
+              :disabled="isEditing"
               type="radio"
               value="now"
               name="startMode"
@@ -316,6 +425,7 @@ onMounted(async () => {
           <label class="flex items-center gap-2">
             <input
               v-model="startMode"
+              :disabled="isEditing"
               type="radio"
               value="custom"
               name="startMode"
@@ -325,6 +435,7 @@ onMounted(async () => {
           <input
             v-if="startMode === 'custom'"
             v-model="startDate"
+            :disabled="isEditing"
             type="date"
             :min="todayDateStr"
             class="form-input"
@@ -452,6 +563,30 @@ onMounted(async () => {
                 : 'Belum ada gambar (pesan teks saja)'
             }}
           </p>
+          <div
+            v-if="isEditing && existingImages.length"
+            class="flex flex-wrap gap-3"
+          >
+            <div
+              v-for="image in existingImages"
+              :key="image.id"
+              class="relative"
+            >
+              <img
+                :src="image.url"
+                :alt="image.filename"
+                class="h-20 w-20 rounded object-cover"
+              />
+              <button
+                type="button"
+                class="absolute -top-2 -end-2 rounded-full bg-n-surface-1 p-1"
+                :aria-label="`Hapus ${image.filename}`"
+                @click="removeExistingImage(image)"
+              >
+                ×
+              </button>
+            </div>
+          </div>
           <div class="flex flex-wrap gap-3">
             <div
               v-for="(image, index) in imagePreviews"
@@ -482,7 +617,7 @@ onMounted(async () => {
             @click="isCreating = false"
           />
           <NextButton
-            label="Jadwalkan Kampanye"
+            :label="isEditing ? 'Simpan Perubahan' : 'Jadwalkan Kampanye'"
             type="button"
             :disabled="!inboxId || !title || !template"
             @click="saveCampaign"
@@ -602,6 +737,23 @@ onMounted(async () => {
                 @click="updateCampaignStatus('pause')"
               />
               <NextButton
+                v-if="['active', 'paused'].includes(campaign.status)"
+                label="Ubah"
+                size="sm"
+                variant="outline"
+                type="button"
+                @click="openEdit"
+              />
+              <NextButton
+                v-if="['active', 'paused'].includes(campaign.status)"
+                label="Batalkan"
+                size="sm"
+                color="slate"
+                variant="outline"
+                type="button"
+                @click="cancelCampaign"
+              />
+              <NextButton
                 v-if="campaign.status === 'paused'"
                 label="Lanjutkan"
                 size="sm"
@@ -655,11 +807,12 @@ onMounted(async () => {
                   <th class="p-2">Teks Hasil Spin</th>
                   <th class="p-2">Gambar Terkirim</th>
                   <th class="p-2">Error</th>
+                  <th class="p-2">Aksi</th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-if="!visibleLogs.length">
-                  <td colspan="7" class="p-6 text-center text-n-slate-11">
+                  <td colspan="8" class="p-6 text-center text-n-slate-11">
                     Tidak ada pesan yang cocok
                   </td>
                 </tr>
@@ -702,6 +855,18 @@ onMounted(async () => {
                   </td>
                   <td class="p-2 text-red-500">
                     {{ item.error_message || '—' }}
+                  </td>
+                  <td class="p-2">
+                    <NextButton
+                      v-if="item.status === 'scheduled'"
+                      label="Hapus"
+                      icon="i-lucide-trash-2"
+                      size="xs"
+                      color="slate"
+                      variant="ghost"
+                      type="button"
+                      @click="deleteScheduledMessage(item)"
+                    />
                   </td>
                 </tr>
               </tbody>

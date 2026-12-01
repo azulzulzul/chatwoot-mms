@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseController
-  before_action :set_campaign, only: %i[show update pause resume messages]
+  before_action :set_campaign, only: %i[show update pause resume cancel messages destroy_message]
 
   def index
     @campaigns = Current.account.broadcast_campaigns.includes(:inbox, :broadcast_messages).order(created_at: :desc)
@@ -22,19 +22,71 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
   end
 
   def update
+    unless @campaign.active? || @campaign.paused?
+      return render json: { error: 'Campaign yang sudah selesai atau dibatalkan tidak dapat diedit' }, status: :unprocessable_entity
+    end
+    if params[:broadcast_campaign]&.key?(:inbox_id) || params[:broadcast_campaign]&.key?(:start_date)
+      return render json: { error: 'Inbox dan tanggal mulai tidak dapat diubah saat campaign berjalan' }, status: :unprocessable_entity
+    end
+
+    schedule_fields = %w[window_start window_end messages_per_window count_mode min_gap_minutes]
+    previous_values = @campaign.attributes.slice(*schedule_fields)
     purge_images
-    @campaign.update!(campaign_params)
-    render json: campaign_json(@campaign)
+    permitted = campaign_params.except(:inbox_id, :start_date, :audience_scope, :images, :remove_image_ids)
+    @campaign.update!(permitted)
+    @campaign.images.attach(permitted_images) if permitted_images.present?
+    summary = if schedule_fields.any? { |field| previous_values[field].to_s != @campaign.public_send(field).to_s }
+                BroadcastCampaignRescheduler.new(@campaign).perform
+              end
+    render json: campaign_json(@campaign).merge(reschedule: summary)
+  rescue ActiveRecord::RecordInvalid => e
+    render json: { error: e.record.errors.full_messages }, status: :unprocessable_entity
   end
 
   def pause
+    return render json: { error: 'Hanya campaign aktif yang dapat dijeda' }, status: :unprocessable_entity unless @campaign.active?
     @campaign.update!(status: :paused)
     render json: campaign_json(@campaign)
   end
 
   def resume
+    return render json: { error: 'Campaign selesai atau dibatalkan tidak dapat dilanjutkan' }, status: :unprocessable_entity unless @campaign.paused?
     @campaign.update!(status: :active, consecutive_failures: 0)
     render json: campaign_json(@campaign)
+  end
+
+  def cancel
+    unless @campaign.active? || @campaign.paused?
+      return render json: { error: 'Hanya campaign aktif atau dijeda yang dapat dibatalkan' }, status: :unprocessable_entity
+    end
+
+    deleted = 0
+    BroadcastCampaign.transaction do
+      @campaign.update!(status: :cancelled)
+      @campaign.broadcast_messages.scheduled.lock.find_each do |message|
+        message.destroy! if message.scheduled?
+        deleted += 1 unless message.persisted?
+      end
+    end
+    render json: campaign_json(@campaign.reload).merge(deleted_scheduled: deleted,
+                                                        sent: @campaign.broadcast_messages.sent.count)
+  end
+
+  def destroy_message
+    message = @campaign.broadcast_messages.find(params[:message_id])
+    summary = nil
+    BroadcastMessage.transaction do
+      message.with_lock do
+        unless message.scheduled?
+          return render json: { error: 'Pesan sudah terkirim atau sedang diproses, tidak dapat dihapus' }, status: :unprocessable_entity
+        end
+        message.destroy!
+      end
+      summary = BroadcastCampaignRescheduler.new(@campaign).perform
+    end
+    render json: campaign_json(@campaign.reload).merge(reschedule: summary)
+  rescue ActiveRecord::RecordNotFound
+    render json: { error: 'Pesan tidak ditemukan' }, status: :not_found
   end
 
   def messages
@@ -134,6 +186,10 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
     return if image_ids.blank?
 
     @campaign.images.attachments.where(id: image_ids).find_each(&:purge)
+  end
+
+  def permitted_images
+    campaign_params[:images].to_a
   end
 
   def campaign_images_json(campaign)

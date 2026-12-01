@@ -6,7 +6,7 @@ class BroadcastCampaign < ApplicationRecord
   has_many :broadcast_messages, dependent: :destroy
   has_many_attached :images
 
-  enum :status, { active: 'active', paused: 'paused', completed: 'completed' }
+  enum :status, { active: 'active', paused: 'paused', completed: 'completed', cancelled: 'cancelled' }
 
   validates :title, :template, presence: true
   validates :count_mode, inclusion: { in: %w[fixed random] }

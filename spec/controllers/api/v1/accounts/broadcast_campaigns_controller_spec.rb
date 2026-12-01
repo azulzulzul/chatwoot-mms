@@ -38,4 +38,33 @@ RSpec.describe 'Broadcast campaigns API', type: :request do
     expect(response.parsed_body).to include('total' => 3, 'page' => 2, 'per_page' => 1, 'total_pages' => 3)
     expect(response.parsed_body['data'].pluck('spun_text')).to eq(['Message 0'])
   end
+
+  it 'rejects editing a completed campaign and deleting a sent message' do
+    contact = create(:contact, account: account)
+    message = BroadcastMessage.create!(broadcast_campaign: campaign, contact: contact,
+                                       scheduled_at: 1.day.ago, status: :sent)
+    campaign.update!(status: :completed)
+
+    patch "/api/v1/accounts/#{account.id}/broadcast_campaigns/#{campaign.id}",
+          params: { broadcast_campaign: { title: 'Changed' } },
+          headers: admin.create_new_auth_token, as: :json
+    expect(response).to have_http_status(:unprocessable_entity)
+
+    delete "/api/v1/accounts/#{account.id}/broadcast_campaigns/#{campaign.id}/messages/#{message.id}",
+           headers: admin.create_new_auth_token, as: :json
+    expect(response).to have_http_status(:unprocessable_entity)
+  end
+
+  it 'cancels an active campaign and keeps sent history' do
+    contact = create(:contact, account: account)
+    BroadcastMessage.create!(broadcast_campaign: campaign, contact: contact,
+                             scheduled_at: 1.day.from_now, status: :scheduled)
+
+    post "/api/v1/accounts/#{account.id}/broadcast_campaigns/#{campaign.id}/cancel",
+         headers: admin.create_new_auth_token, as: :json
+
+    expect(response).to have_http_status(:success)
+    expect(campaign.reload).to be_cancelled
+    expect(campaign.broadcast_messages.scheduled).to be_empty
+  end
 end
