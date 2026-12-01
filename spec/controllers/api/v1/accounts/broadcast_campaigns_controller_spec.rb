@@ -13,7 +13,9 @@ RSpec.describe 'Broadcast campaigns API', type: :request do
   end
 
   it 'orders nearest scheduled messages and returns paginated matching results' do
-    contacts = 3.times.map { |index| create(:contact, account: account, name: "Person #{index}") }
+    contacts = Array.new(3) do |index|
+      create(:contact, account: account, name: "Person #{index}")
+    end
     [3, 1, 2].each_with_index do |day, index|
       status = index == 2 ? 'sent' : 'scheduled'
       BroadcastMessage.create!(broadcast_campaign: campaign, contact: contacts[index],

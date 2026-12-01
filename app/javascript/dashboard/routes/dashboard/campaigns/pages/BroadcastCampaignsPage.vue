@@ -28,6 +28,16 @@ const variationCount = ref(1);
 const imageFiles = ref([]);
 const imagePreviews = ref([]);
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
+const STATUS_CLASSES = {
+  active: 'bg-n-teal-2 text-n-teal-11',
+  paused: 'bg-n-amber-2 text-n-amber-11',
+  completed: 'bg-n-slate-3 text-n-slate-11',
+};
+const STATUS_LABELS = {
+  active: 'Aktif',
+  paused: 'Dijeda',
+  completed: 'Selesai',
+};
 const campaigns = ref([]);
 const campaign = ref(null);
 const logs = ref([]);
@@ -200,6 +210,8 @@ const updateCampaignStatus = async action => {
 };
 
 const visibleLogs = computed(() => logs.value);
+const formatDate = value =>
+  value ? new Date(value).toLocaleDateString() : '—';
 const pageNumbers = computed(() => {
   const pages = new Set([
     1,
@@ -225,11 +237,9 @@ const summaryStats = computed(() => [
   { label: 'Gagal', value: campaign.value?.failed },
   { label: 'Opt-out', value: campaign.value?.opt_out },
 ]);
-const statusBadgeClass = computed(() => ({
-  active: 'bg-n-teal-2 text-n-teal-11',
-  paused: 'bg-n-amber-2 text-n-amber-11',
-  completed: 'bg-n-slate-3 text-n-slate-11',
-}[campaign.value?.status]));
+const statusBadgeClass = computed(
+  () => STATUS_CLASSES[campaign.value?.status]
+);
 const modeSummary = computed(() => {
   if (campaign.value?.count_mode === 'random') {
     const dailyQuota = campaign.value.daily_quota || 0;
@@ -257,14 +267,8 @@ const changePage = nextPage => {
   loadLogs();
 };
 const statusLabel = computed(
-  () =>
-    ({ active: 'Aktif', paused: 'Dijeda', completed: 'Selesai' }[
-      campaign.value?.status
-    ] || '')
+  () => STATUS_LABELS[campaign.value?.status] || ''
 );
-const formatDate = value =>
-  value ? new Date(value).toLocaleDateString() : '—';
-
 onMounted(async () => {
   if (!inboxes.value.length) await store.dispatch('inboxes/get');
   const preferred = inboxes.value.find(item =>
@@ -546,23 +550,32 @@ onMounted(async () => {
                 :key="stat.label"
                 class="rounded-lg border border-n-weak bg-n-surface-1 p-3"
               >
-                <div class="text-xl font-semibold text-n-slate-12">{{ stat.value }}</div>
+                <div class="text-xl font-semibold text-n-slate-12">
+                  {{ stat.value }}
+                </div>
                 <div class="text-xs text-n-slate-11">{{ stat.label }}</div>
               </div>
             </div>
             <div class="flex flex-col gap-2">
               <div class="flex items-center gap-3">
-                <div class="h-2 flex-1 overflow-hidden rounded-full bg-n-slate-3">
+                <div
+                  class="h-2 flex-1 overflow-hidden rounded-full bg-n-slate-3"
+                >
                   <div
                     class="h-full rounded-full bg-n-brand"
                     :style="{ width: `${campaign.progress}%` }"
                   />
                 </div>
-                <span class="text-sm font-semibold text-n-slate-12">{{ campaign.progress }}%</span>
+                <span class="text-sm font-semibold text-n-slate-12">
+                  {{ campaign.progress }}%
+                </span>
               </div>
-              <div class="flex flex-wrap gap-x-5 gap-y-1 text-xs text-n-slate-11">
+              <div
+                class="flex flex-wrap gap-x-5 gap-y-1 text-xs text-n-slate-11"
+              >
                 <span>
-                  Mode: <strong class="text-n-slate-12">{{ modeSummary }}</strong>
+                  Mode:
+                  <strong class="text-n-slate-12">{{ modeSummary }}</strong>
                 </span>
                 <span>
                   Mulai:
