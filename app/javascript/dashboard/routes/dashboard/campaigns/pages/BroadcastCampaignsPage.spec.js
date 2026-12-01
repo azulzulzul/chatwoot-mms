@@ -21,7 +21,7 @@ vi.mock('dashboard/api/ApiClient', () => ({
     }
 
     get(...args) {
-      return mocks.get(...args);
+      return mocks.get.apply(this, args);
     }
   },
 }));

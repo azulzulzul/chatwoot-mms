@@ -132,7 +132,7 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
     image_ids = params.dig(:broadcast_campaign, :remove_image_ids)
     return if image_ids.blank?
 
-    @campaign.images.attachments.where(id: image_ids).each(&:purge)
+    @campaign.images.attachments.where(id: image_ids).find_each(&:purge)
   end
 
   def campaign_images_json(campaign)
@@ -161,8 +161,7 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
     total = counts.values.sum
     sent = counts['sent'].to_i
     last_scheduled = campaign.broadcast_messages.maximum(:scheduled_at)
-    days_left = last_scheduled ? [(last_scheduled.to_date - Time.zone.today).to_i, 0].max : 0
-    days_left = 0 if total.positive? && sent >= total
+    days_left = estimated_days_left(last_scheduled, total, sent)
     {
       total: total,
       sent: sent,
@@ -173,5 +172,12 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
       estimated_finish_at: last_scheduled,
       estimated_days_left: days_left
     }
+  end
+
+  def estimated_days_left(last_scheduled, total, sent)
+    return 0 unless last_scheduled
+    return 0 if total.positive? && sent >= total
+
+    [(last_scheduled.to_date - Time.zone.today).to_i, 0].max
   end
 end
