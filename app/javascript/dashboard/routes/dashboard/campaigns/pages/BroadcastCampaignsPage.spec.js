@@ -129,4 +129,50 @@ describe('BroadcastCampaignsPage', () => {
     wrapper.unmount();
     vi.useRealTimers();
   });
+
+  it('renders date and time in Jadwal and Terkirim columns', async () => {
+    const scheduledAt = '2026-12-01T08:15:00.000Z';
+    const sentAt = '2026-12-01T09:45:00.000Z';
+    const formatOpts = {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    };
+    mocks.axiosGet.mockResolvedValueOnce({
+      data: {
+        data: [
+          {
+            id: 10,
+            contact_name: 'Budi',
+            phone_number: '+628123456789',
+            scheduled_at: scheduledAt,
+            sent_at: sentAt,
+            status: 'sent',
+            spun_text: 'Halo Budi',
+          },
+        ],
+        total: 1,
+        page: 1,
+        per_page: 25,
+        total_pages: 1,
+      },
+    });
+
+    const wrapper = mountPage();
+    await flushPromises();
+
+    const rowCells = wrapper.findAll('tbody tr td');
+    expect(rowCells[1].text()).toBe(
+      new Date(scheduledAt).toLocaleString('id-ID', formatOpts)
+    );
+    expect(rowCells[2].text()).toBe(
+      new Date(sentAt).toLocaleString('id-ID', formatOpts)
+    );
+    expect(rowCells[1].text()).toMatch(/\d{2}[:.]\d{2}/);
+    expect(rowCells[2].text()).toMatch(/\d{2}[:.]\d{2}/);
+    wrapper.unmount();
+  });
 });

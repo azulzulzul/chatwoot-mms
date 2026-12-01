@@ -312,7 +312,18 @@ const onStatusFilterChange = () => {
 
 const visibleLogs = computed(() => logs.value);
 const formatDate = value =>
-  value ? new Date(value).toLocaleDateString() : '—';
+  value ? new Date(value).toLocaleDateString('id-ID') : '—';
+const formatDateTime = value =>
+  value
+    ? new Date(value).toLocaleString('id-ID', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      })
+    : '—';
 const pageNumbers = computed(() => {
   const pages = new Set([
     1,
@@ -354,7 +365,7 @@ const estimatedFinishLabel = computed(() => {
   ) {
     return 'Selesai';
   }
-  return formatDate(campaign.value?.estimated_finish_at);
+  return formatDateTime(campaign.value?.estimated_finish_at);
 });
 const scheduleSearch = () => {
   clearTimeout(searchTimeout);
@@ -833,8 +844,12 @@ onMounted(async () => {
                       {{ item.phone_number }}
                     </div>
                   </td>
-                  <td class="p-2">{{ formatDate(item.scheduled_at) }}</td>
-                  <td class="p-2">{{ formatDate(item.sent_at) }}</td>
+                  <td class="p-2 whitespace-nowrap">
+                    {{ formatDateTime(item.scheduled_at) }}
+                  </td>
+                  <td class="p-2 whitespace-nowrap">
+                    {{ formatDateTime(item.sent_at) }}
+                  </td>
                   <td class="p-2">
                     <span class="capitalize font-medium">{{
                       item.status
