@@ -1,5 +1,4 @@
 import { flushPromises, shallowMount } from '@vue/test-utils';
-import { ref } from 'vue';
 import BroadcastCampaignsPage from './BroadcastCampaignsPage.vue';
 
 const mocks = vi.hoisted(() => ({
@@ -10,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('dashboard/composables/store', () => ({
   useStore: () => ({
-    getters: { 'inboxes/getInboxes': ref([{ id: 1, name: 'WhatsApp' }]) },
+    getters: { 'inboxes/getInboxes': [{ id: 1, name: 'WhatsApp' }] },
     dispatch: mocks.dispatch,
   }),
 }));

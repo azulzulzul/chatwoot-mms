@@ -237,9 +237,7 @@ const summaryStats = computed(() => [
   { label: 'Gagal', value: campaign.value?.failed },
   { label: 'Opt-out', value: campaign.value?.opt_out },
 ]);
-const statusBadgeClass = computed(
-  () => STATUS_CLASSES[campaign.value?.status]
-);
+const statusBadgeClass = computed(() => STATUS_CLASSES[campaign.value?.status]);
 const modeSummary = computed(() => {
   if (campaign.value?.count_mode === 'random') {
     const dailyQuota = campaign.value.daily_quota || 0;
@@ -266,9 +264,7 @@ const changePage = nextPage => {
   page.value = nextPage;
   loadLogs();
 };
-const statusLabel = computed(
-  () => STATUS_LABELS[campaign.value?.status] || ''
-);
+const statusLabel = computed(() => STATUS_LABELS[campaign.value?.status] || '');
 onMounted(async () => {
   if (!inboxes.value.length) await store.dispatch('inboxes/get');
   const preferred = inboxes.value.find(item =>
