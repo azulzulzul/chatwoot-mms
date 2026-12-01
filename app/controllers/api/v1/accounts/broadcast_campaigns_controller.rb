@@ -111,7 +111,11 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
   def update_error
     return 'Campaign yang sudah selesai atau dibatalkan tidak dapat diedit' unless @campaign.active? || @campaign.paused?
 
-    return 'Inbox dan tanggal mulai tidak dapat diubah saat campaign berjalan' if params[:broadcast_campaign]&.key?(:inbox_id) || params[:broadcast_campaign]&.key?(:start_date)
+    return 'Inbox dan tanggal mulai tidak dapat diubah saat campaign berjalan' if immutable_fields_in_params?
+  end
+
+  def immutable_fields_in_params?
+    params[:broadcast_campaign]&.key?(:inbox_id) || params[:broadcast_campaign]&.key?(:start_date)
   end
 
   def update_campaign
