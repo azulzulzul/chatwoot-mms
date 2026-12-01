@@ -197,9 +197,9 @@ Rails.application.routes.draw do
             member do
               post :pause
               post :resume
-                post :cancel
+              post :cancel
               get :messages
-                delete 'messages/:message_id', to: :destroy_message
+              delete 'messages/:message_id', action: :destroy_message
             end
           end
           resources :dashboard_apps, only: [:index, :show, :create, :update, :destroy]

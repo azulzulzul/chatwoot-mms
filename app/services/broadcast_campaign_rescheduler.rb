@@ -9,12 +9,7 @@ class BroadcastCampaignRescheduler
     BroadcastMessage.transaction do
       scheduled = @campaign.broadcast_messages.scheduled.order(:scheduled_at, :id).lock.to_a
       start_time = [scheduled.first&.scheduled_at, Time.current].compact.max
-      schedule_times(scheduled.length, start_time).each_with_index do |scheduled_at, index|
-        entry = scheduled[index]
-        entry.with_lock do
-          entry.update!(scheduled_at: scheduled_at) if entry.scheduled?
-        end
-      end
+      reschedule_messages(scheduled, start_time)
       remaining = @campaign.broadcast_messages.scheduled.order(scheduled_at: :asc, id: :asc)
       @campaign.update!(status: :completed) if remaining.none?
       { scheduled: remaining.count, sent: @campaign.broadcast_messages.sent.count,
@@ -29,26 +24,52 @@ class BroadcastCampaignRescheduler
     day_offset = 0
     previous = nil
     while times.length < count
-      date = start_time.in_time_zone(inbox_timezone).to_date + day_offset.days
-      from = date.in_time_zone(inbox_timezone).change(**time_parts(@campaign.window_start))
-      to = date.in_time_zone(inbox_timezone).change(**time_parts(@campaign.window_end))
-      to += 1.day if to <= from
+      date = schedule_date(start_time, day_offset)
+      from, to = window_bounds(date)
       quota = daily_quota
       slot_size = (to - from) / quota
-      quota.times do |index|
-        break if times.length >= count
-
-        candidate = from + (slot_size * index)
-        candidate = [candidate, start_time].max if day_offset.zero?
-        candidate = [candidate, previous + @campaign.min_gap_minutes.minutes].max if previous
-        next if candidate > to
-
-        times << candidate.in_time_zone
-        previous = times.last
-      end
+      previous = append_day_times(times, count, from, to, quota, slot_size, start_time, day_offset, previous)
       day_offset += 1
     end
     times
+  end
+
+  def reschedule_messages(scheduled, start_time)
+    schedule_times(scheduled.length, start_time).each_with_index do |scheduled_at, index|
+      scheduled[index].with_lock do
+        scheduled[index].update!(scheduled_at: scheduled_at) if scheduled[index].scheduled?
+      end
+    end
+  end
+
+  def schedule_date(start_time, day_offset)
+    start_time.in_time_zone(inbox_timezone).to_date + day_offset.days
+  end
+
+  def window_bounds(date)
+    from = date.in_time_zone(inbox_timezone).change(**time_parts(@campaign.window_start))
+    to = date.in_time_zone(inbox_timezone).change(**time_parts(@campaign.window_end))
+    to += 1.day if to <= from
+    [from, to]
+  end
+
+  def append_day_times(times, count, from, to, quota, slot_size, start_time, day_offset, previous)
+    quota.times do |index|
+      break if times.length >= count
+
+      previous = append_candidate(times, from, to, slot_size, index, start_time, day_offset, previous)
+    end
+    previous
+  end
+
+  def append_candidate(times, from, to, slot_size, index, start_time, day_offset, previous)
+    candidate = from + (slot_size * index)
+    candidate = [candidate, start_time].max if day_offset.zero?
+    candidate = [candidate, previous + @campaign.min_gap_minutes.minutes].max if previous
+    return previous if candidate > to
+
+    times << candidate.in_time_zone
+    times.last
   end
 
   def daily_quota
