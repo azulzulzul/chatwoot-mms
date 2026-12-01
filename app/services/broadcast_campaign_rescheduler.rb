@@ -28,7 +28,9 @@ class BroadcastCampaignRescheduler
       from, to = window_bounds(date)
       quota = daily_quota
       slot_size = (to - from) / quota
-      previous = append_day_times(times, count, from, to, quota, slot_size, start_time, day_offset, previous)
+      day = { count: count, from: from, to: to, quota: quota, slot_size: slot_size,
+              start_time: start_time, day_offset: day_offset }
+      previous = append_day_times(times, day, previous)
       day_offset += 1
     end
     times
@@ -53,20 +55,20 @@ class BroadcastCampaignRescheduler
     [from, to]
   end
 
-  def append_day_times(times, count, from, to, quota, slot_size, start_time, day_offset, previous)
-    quota.times do |index|
-      break if times.length >= count
+  def append_day_times(times, day, previous)
+    day[:quota].times do |index|
+      break if times.length >= day[:count]
 
-      previous = append_candidate(times, from, to, slot_size, index, start_time, day_offset, previous)
+      previous = append_candidate(times, day, index, previous)
     end
     previous
   end
 
-  def append_candidate(times, from, to, slot_size, index, start_time, day_offset, previous)
-    candidate = from + (slot_size * index)
-    candidate = [candidate, start_time].max if day_offset.zero?
+  def append_candidate(times, day, index, previous)
+    candidate = day[:from] + (day[:slot_size] * index)
+    candidate = [candidate, day[:start_time]].max if day[:day_offset].zero?
     candidate = [candidate, previous + @campaign.min_gap_minutes.minutes].max if previous
-    return previous if candidate > to
+    return previous if candidate > day[:to]
 
     times << candidate.in_time_zone
     times.last

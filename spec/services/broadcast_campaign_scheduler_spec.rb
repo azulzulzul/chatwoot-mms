@@ -7,8 +7,8 @@ RSpec.describe BroadcastCampaignScheduler do
     it 'prioritizes contacts with more incoming messages when scheduling' do
       account = create(:account)
       inbox = create(:inbox, account: account)
-      frequent_contact = create(:contact, account: account)
-      rare_contact = create(:contact, account: account)
+      frequent_contact = create(:contact, :with_phone_number, account: account)
+      rare_contact = create(:contact, :with_phone_number, account: account)
       frequent_inbox = create(:contact_inbox, inbox: inbox, contact: frequent_contact)
       rare_inbox = create(:contact_inbox, inbox: inbox, contact: rare_contact)
       frequent_conversation = create(:conversation, account: account, inbox: inbox, contact: frequent_contact,
