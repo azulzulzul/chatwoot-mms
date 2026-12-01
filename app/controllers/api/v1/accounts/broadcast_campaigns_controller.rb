@@ -39,9 +39,13 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
 
   def messages
     scope = build_messages_scope
-    paginated = scope.page(params[:page]).per(25)
+    per_page = (params[:per_page].presence || 25).to_i.clamp(1, 100)
+    current_page = (params[:page].presence || 1).to_i.clamp(1, 1_000_000)
+    total_count = scope.count
+    total_pages = (total_count.to_f / per_page).ceil.clamp(1, 1_000_000)
+    paginated = scope.page(current_page).per(per_page)
     records = paginated.map { |entry| serialize_message(entry) }
-    render json: { data: records, total: scope.count, page: params[:page].to_i.clamp(1, 1_000_000) }
+    render json: { data: records, total: total_count, page: current_page, per_page: per_page, total_pages: total_pages }
   end
 
   def eligible_count
@@ -57,13 +61,24 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
   private
 
   def build_messages_scope
-    scope = @campaign.broadcast_messages.includes(:contact).order(scheduled_at: :desc)
+    scope = @campaign.broadcast_messages.includes(:contact)
+                     .order(build_messages_order, scheduled_at: :asc, id: :asc)
     scope = scope.where(status: params[:status]) if params[:status].present?
-    if params[:q].present?
-      query = "%#{params[:q]}%"
-      scope = scope.joins(:contact).where('contacts.name ILIKE ? OR contacts.phone_number ILIKE ?', query, query)
-    end
-    scope
+    params[:q].present? ? apply_message_search(scope) : scope
+  end
+
+  def build_messages_order
+    Arel::Nodes::Case.new(BroadcastMessage.arel_table[:status])
+                     .when('scheduled').then(0)
+                     .when('processing').then(0)
+                     .else(1).asc
+  end
+
+  def apply_message_search(scope)
+    query = "%#{params[:q]}%"
+    conditions = 'contacts.name ILIKE ? OR contacts.phone_number ILIKE ? '
+    conditions += 'OR broadcast_messages.spun_text ILIKE ?'
+    scope.joins(:contact).where(conditions, query, query, query)
   end
 
   def serialize_message(entry)

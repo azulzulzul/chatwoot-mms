@@ -35,6 +35,9 @@ const search = ref('');
 const statusFilter = ref('');
 const page = ref(1);
 const pageSize = 25;
+const totalLogs = ref(0);
+const totalPages = ref(1);
+let searchTimeout;
 
 const fetchEligibleCount = async () => {
   if (!inboxId.value) {
@@ -114,10 +117,14 @@ const loadLogs = async () => {
         q: search.value,
         status: statusFilter.value || undefined,
         page: page.value,
+        per_page: pageSize,
       },
     }
   );
   logs.value = data.data || [];
+  totalLogs.value = data.total || 0;
+  totalPages.value =
+    data.total_pages || Math.max(1, Math.ceil(totalLogs.value / pageSize));
 };
 
 const loadCampaigns = async () => {
@@ -192,27 +199,71 @@ const updateCampaignStatus = async action => {
   }
 };
 
-const filteredLogs = computed(() =>
-  logs.value.filter(item => {
-    const matchesStatus =
-      !statusFilter.value || item.status === statusFilter.value;
-    const query = search.value.trim().toLowerCase();
-    const matchesSearch =
-      !query ||
-      `${item.contact_name} ${item.phone_number} ${item.spun_text || ''}`
-        .toLowerCase()
-        .includes(query);
-    return matchesStatus && matchesSearch;
-  })
+const visibleLogs = computed(() => logs.value);
+const pageNumbers = computed(() => {
+  const pages = new Set([
+    1,
+    totalPages.value,
+    page.value - 1,
+    page.value,
+    page.value + 1,
+  ]);
+  return [...pages]
+    .filter(value => value >= 1 && value <= totalPages.value)
+    .sort((a, b) => a - b);
+});
+const pageRangeStart = computed(() =>
+  totalLogs.value ? (page.value - 1) * pageSize + 1 : 0
 );
-
-const totalPages = computed(() =>
-  Math.max(1, Math.ceil(filteredLogs.value.length / pageSize))
+const pageRangeEnd = computed(() =>
+  Math.min(page.value * pageSize, totalLogs.value)
 );
-const visibleLogs = computed(() =>
-  filteredLogs.value.slice((page.value - 1) * pageSize, page.value * pageSize)
+const summaryStats = computed(() => [
+  { label: 'Total', value: campaign.value?.total },
+  { label: 'Terkirim', value: campaign.value?.sent },
+  { label: 'Terjadwal', value: campaign.value?.pending },
+  { label: 'Gagal', value: campaign.value?.failed },
+  { label: 'Opt-out', value: campaign.value?.opt_out },
+]);
+const statusBadgeClass = computed(() => ({
+  active: 'bg-n-teal-2 text-n-teal-11',
+  paused: 'bg-n-amber-2 text-n-amber-11',
+  completed: 'bg-n-slate-3 text-n-slate-11',
+}[campaign.value?.status]));
+const modeSummary = computed(() => {
+  if (campaign.value?.count_mode === 'random') {
+    const dailyQuota = campaign.value.daily_quota || 0;
+    const dailyLimit = campaign.value.messages_per_window;
+    return `Acak · ${dailyQuota}/${dailyLimit} hari ini`;
+  }
+  return `Tetap · ${campaign.value?.messages_per_window}/hari`;
+});
+const estimatedFinishLabel = computed(() => {
+  if (
+    campaign.value?.progress === 100 ||
+    campaign.value?.status === 'completed'
+  ) {
+    return 'Selesai';
+  }
+  return formatDate(campaign.value?.estimated_finish_at);
+});
+const scheduleSearch = () => {
+  clearTimeout(searchTimeout);
+  page.value = 1;
+  searchTimeout = setTimeout(loadLogs, 300);
+};
+const changePage = nextPage => {
+  page.value = nextPage;
+  loadLogs();
+};
+const statusLabel = computed(
+  () =>
+    ({ active: 'Aktif', paused: 'Dijeda', completed: 'Selesai' }[
+      campaign.value?.status
+    ] || '')
 );
-const formatDate = value => (value ? new Date(value).toLocaleDateString() : '—');
+const formatDate = value =>
+  value ? new Date(value).toLocaleDateString() : '—';
 
 onMounted(async () => {
   if (!inboxes.value.length) await store.dispatch('inboxes/get');
@@ -463,8 +514,17 @@ onMounted(async () => {
         <div
           class="p-6 bg-n-surface-2 rounded-xl border border-n-weak flex flex-col gap-4"
         >
-          <div class="flex items-center justify-between">
-            <h2 class="text-heading-2">Ringkasan Kampanye</h2>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <h2 class="text-heading-2">Ringkasan Kampanye</h2>
+              <span
+                v-if="campaign"
+                class="rounded-full px-2.5 py-1 text-xs font-medium"
+                :class="statusBadgeClass"
+              >
+                {{ statusLabel }}
+              </span>
+            </div>
             <select
               v-model="campaign"
               class="form-input max-w-xs"
@@ -479,63 +539,56 @@ onMounted(async () => {
             </select>
           </div>
 
-          <div
-            v-if="campaign"
-            class="flex flex-wrap gap-4 items-center text-body-main text-n-slate-12"
-          >
-            <span
-              >Total: <strong>{{ campaign.total }}</strong></span
-            >
-            <span
-              >Terkirim: <strong>{{ campaign.sent }}</strong></span
-            >
-            <span
-              >Terjadwal: <strong>{{ campaign.pending }}</strong></span
-            >
-            <span
-              >Gagal: <strong>{{ campaign.failed }}</strong></span
-            >
-            <span
-              >Opt-out: <strong>{{ campaign.opt_out }}</strong></span
-            >
-            <span>
-              Mode:
-              <strong>
-                {{
-                  campaign.count_mode === 'random'
-                    ? 'Acak (Hari ini: ' +
-                      (campaign.daily_quota || campaign.messages_per_window) +
-                      ' dari maks ' +
-                      campaign.messages_per_window +
-                      ')'
-                    : 'Tetap (' + campaign.messages_per_window + ')'
-                }}
-              </strong>
-            </span>
-            <span
-              >Status:
-              <strong class="capitalize">{{ campaign.status }}</strong></span
-            >
-            <span>
-              Mulai:
-              {{ campaign.start_date ? formatDate(campaign.start_date) : 'Hari ini' }}
-            </span>
-            <span>
-              {{
-                campaign.progress === 100 || campaign.status === 'completed'
-                  ? 'Perkiraan selesai: Selesai'
-                  : `Perkiraan selesai: ${campaign.estimated_days_left} hari lagi (${formatDate(campaign.estimated_finish_at)})`
-              }}
-            </span>
-            <span
-              >Progres: <strong>{{ campaign.progress }}%</strong></span
-            >
-            <div class="ml-auto flex gap-2">
+          <div v-if="campaign" class="flex flex-col gap-4">
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+              <div
+                v-for="stat in summaryStats"
+                :key="stat.label"
+                class="rounded-lg border border-n-weak bg-n-surface-1 p-3"
+              >
+                <div class="text-xl font-semibold text-n-slate-12">{{ stat.value }}</div>
+                <div class="text-xs text-n-slate-11">{{ stat.label }}</div>
+              </div>
+            </div>
+            <div class="flex flex-col gap-2">
+              <div class="flex items-center gap-3">
+                <div class="h-2 flex-1 overflow-hidden rounded-full bg-n-slate-3">
+                  <div
+                    class="h-full rounded-full bg-n-brand"
+                    :style="{ width: `${campaign.progress}%` }"
+                  />
+                </div>
+                <span class="text-sm font-semibold text-n-slate-12">{{ campaign.progress }}%</span>
+              </div>
+              <div class="flex flex-wrap gap-x-5 gap-y-1 text-xs text-n-slate-11">
+                <span>
+                  Mode: <strong class="text-n-slate-12">{{ modeSummary }}</strong>
+                </span>
+                <span>
+                  Mulai:
+                  <strong class="text-n-slate-12">
+                    {{
+                      campaign.start_date
+                        ? formatDate(campaign.start_date)
+                        : 'Hari ini'
+                    }}
+                  </strong>
+                </span>
+                <span>
+                  Estimasi selesai:
+                  <strong class="text-n-slate-12">
+                    {{ estimatedFinishLabel }}
+                  </strong>
+                </span>
+              </div>
+            </div>
+            <div class="flex justify-end gap-2">
               <NextButton
                 v-if="campaign.status === 'active'"
                 label="Jeda"
                 size="sm"
                 color="amber"
+                variant="outline"
                 type="button"
                 @click="updateCampaignStatus('pause')"
               />
@@ -543,7 +596,7 @@ onMounted(async () => {
                 v-if="campaign.status === 'paused'"
                 label="Lanjutkan"
                 size="sm"
-                color="green"
+                color="teal"
                 type="button"
                 @click="updateCampaignStatus('resume')"
               />
@@ -562,10 +615,7 @@ onMounted(async () => {
                 v-model="search"
                 class="form-input"
                 placeholder="Cari kontak atau teks..."
-                @input="
-                  page = 1;
-                  loadLogs();
-                "
+                @input="scheduleSearch"
               />
               <select
                 v-model="statusFilter"
@@ -577,6 +627,7 @@ onMounted(async () => {
               >
                 <option value="">Semua status</option>
                 <option value="scheduled">Terjadwal</option>
+                <option value="processing">Diproses</option>
                 <option value="sent">Terkirim</option>
                 <option value="failed">Gagal</option>
                 <option value="opt_out">Opt-out</option>
@@ -598,6 +649,11 @@ onMounted(async () => {
                 </tr>
               </thead>
               <tbody>
+                <tr v-if="!visibleLogs.length">
+                  <td colspan="7" class="p-6 text-center text-n-slate-11">
+                    Tidak ada pesan yang cocok
+                  </td>
+                </tr>
                 <tr
                   v-for="item in visibleLogs"
                   :key="item.id"
@@ -624,7 +680,7 @@ onMounted(async () => {
                       v-if="item.sent_image"
                       :href="item.sent_image.url"
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       :aria-label="item.sent_image.filename"
                     >
                       <img
@@ -643,30 +699,40 @@ onMounted(async () => {
             </table>
           </div>
 
-          <div class="flex items-center justify-between pt-2">
-            <span class="text-body-sub text-n-slate-11"
-              >Halaman {{ page }} dari {{ totalPages }}</span
-            >
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <span class="text-body-sub text-n-slate-11">
+              Menampilkan {{ pageRangeStart }}–{{ pageRangeEnd }} dari
+              {{ totalLogs }} pesan (Halaman {{ page }} dari {{ totalPages }})
+            </span>
             <div class="flex gap-2">
               <NextButton
                 label="Sebelumnya"
                 size="sm"
                 type="button"
                 :disabled="page <= 1"
-                @click="
-                  page--;
-                  loadLogs();
-                "
+                @click="changePage(page - 1)"
               />
+              <template v-for="(number, index) in pageNumbers" :key="number">
+                <span
+                  v-if="index && number - pageNumbers[index - 1] > 1"
+                  class="px-1 text-n-slate-10"
+                  >...</span
+                >
+                <NextButton
+                  :label="String(number)"
+                  size="sm"
+                  type="button"
+                  :variant="number === page ? 'solid' : 'outline'"
+                  :disabled="number === page"
+                  @click="changePage(number)"
+                />
+              </template>
               <NextButton
-                label="Berikutnya"
+                label="Selanjutnya"
                 size="sm"
                 type="button"
                 :disabled="page >= totalPages"
-                @click="
-                  page++;
-                  loadLogs();
-                "
+                @click="changePage(page + 1)"
               />
             </div>
           </div>
