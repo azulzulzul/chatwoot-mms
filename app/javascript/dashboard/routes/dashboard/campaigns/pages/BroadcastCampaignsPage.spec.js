@@ -112,6 +112,20 @@ describe('BroadcastCampaignsPage', () => {
       '/api/v1/accounts/1/broadcast_campaigns/1/messages',
       { params: expect.objectContaining({ page: 1, q: 'hello' }) }
     );
+
+    await wrapper.findAll('select')[1].setValue('');
+    await flushPromises();
+    expect(mocks.axiosGet).toHaveBeenLastCalledWith(
+      '/api/v1/accounts/1/broadcast_campaigns/1/messages',
+      { params: expect.objectContaining({ page: 1, status: undefined }) }
+    );
+
+    const searchInput = wrapper.find(
+      'input[placeholder="Cari kontak atau teks..."]'
+    );
+    const statusSelect = wrapper.findAll('select')[1];
+    expect(searchInput.classes()).toContain('h-10');
+    expect(statusSelect.classes()).toContain('h-10');
     wrapper.unmount();
     vi.useRealTimers();
   });

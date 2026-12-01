@@ -305,6 +305,11 @@ const updateCampaignStatus = async action => {
   }
 };
 
+const onStatusFilterChange = () => {
+  page.value = 1;
+  loadLogs();
+};
+
 const visibleLogs = computed(() => logs.value);
 const formatDate = value =>
   value ? new Date(value).toLocaleDateString() : '—';
@@ -769,22 +774,23 @@ onMounted(async () => {
         <div
           class="p-6 bg-n-surface-2 rounded-xl border border-n-weak flex flex-col gap-4"
         >
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="text-heading-2">Log Pesan</h2>
-            <div class="flex gap-3">
+          <div
+            class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <h2 class="text-heading-2 shrink-0">Log Pesan</h2>
+            <div
+              class="flex flex-col gap-3 sm:flex-row sm:items-center w-full sm:w-auto"
+            >
               <input
                 v-model="search"
-                class="form-input"
+                class="form-input !mb-0 h-10 w-full sm:w-72 md:w-80 rounded-lg border border-n-weak bg-n-background px-3 py-2 text-body-main text-n-slate-12 placeholder:text-n-slate-10"
                 placeholder="Cari kontak atau teks..."
                 @input="scheduleSearch"
               />
               <select
                 v-model="statusFilter"
-                class="form-input"
-                @change="
-                  page = 1;
-                  loadLogs();
-                "
+                class="form-input !mb-0 h-10 w-full sm:w-44 shrink-0 rounded-lg border border-n-weak bg-n-background px-3 py-2 text-body-main text-n-slate-12"
+                @change="onStatusFilterChange"
               >
                 <option value="">Semua status</option>
                 <option value="scheduled">Terjadwal</option>

@@ -99,7 +99,7 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
 
   def build_messages_scope
     scope = @campaign.broadcast_messages.includes(:contact)
-                     .order(build_messages_order, scheduled_at: :asc, id: :asc)
+                     .order(*build_messages_order)
     scope = scope.where(status: params[:status]) if params[:status].present?
     params[:q].present? ? apply_message_search(scope) : scope
   end
@@ -149,10 +149,12 @@ class Api::V1::Accounts::BroadcastCampaignsController < Api::V1::Accounts::BaseC
   end
 
   def build_messages_order
-    Arel::Nodes::Case.new(BroadcastMessage.arel_table[:status])
-                     .when('scheduled').then(0)
-                     .when('processing').then(0)
-                     .else(1).asc
+    table = BroadcastMessage.arel_table
+    group = Arel::Nodes::Case.new(table[:status])
+                             .when('sent').then(0).when('failed').then(0)
+                             .when('scheduled').then(1).when('processing').then(1)
+                             .else(2).asc
+    [group, table[:sent_at].desc.nulls_last, table[:scheduled_at].asc, table[:id].asc]
   end
 
   def apply_message_search(scope)
