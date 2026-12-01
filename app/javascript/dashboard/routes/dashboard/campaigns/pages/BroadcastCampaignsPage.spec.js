@@ -15,10 +15,15 @@ vi.mock('dashboard/composables/store', () => ({
 }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 vi.mock('dashboard/api/ApiClient', () => ({
-  default: vi.fn().mockImplementation(() => ({
-    url: '/api/v1/accounts/1/broadcast_campaigns',
-    get: mocks.get,
-  })),
+  default: class {
+    constructor() {
+      this.url = '/api/v1/accounts/1/broadcast_campaigns';
+    }
+
+    get(...args) {
+      return mocks.get(...args);
+    }
+  },
 }));
 
 const campaign = {
